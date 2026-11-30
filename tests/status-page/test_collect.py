@@ -227,6 +227,26 @@ class CollectTest(unittest.TestCase):
         self.assertIsNone(s["flows"])
         self.assertEqual(s["history"]["prefect.flows"], {})
 
+    def test_slow_prefect_is_unknown_and_stops_early(self):
+        clock, calls = [0], []
+        post = fake_post(tuple(flow() for _ in range(50)))
+
+        def slow(path, body):
+            calls.append(path)
+            clock[0] += 9
+            return post(path, body)
+        old = collect.CLOCK
+        collect.CLOCK = lambda: clock[0]
+        try:
+            items, flows = collect.collect_prefect(fake_get(), slow, NOW)
+        finally:
+            collect.CLOCK = old
+        self.assertIsNone(flows)
+        self.assertEqual([items[f"prefect.{k}"]["ok"] for k in
+                          ("server", "scheduler", "components", "flows")],
+                         [True, None, None, None])
+        self.assertLessEqual(len(calls), 7)
+
     def test_prefect_component_down_or_unknown(self):
         ok, _ = self.prefect(worker=NOT_READY, database=OSError())
         self.assertEqual((ok["worker"], ok["database"], ok["components"]), (False, None, False))

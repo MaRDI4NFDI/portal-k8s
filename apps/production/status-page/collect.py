@@ -16,6 +16,7 @@ ISO = "%Y-%m-%dT%H:%M:%SZ"
 HISTORY_DAYS = 30
 TIMEOUT = 12  # seconds; Varnish gives up on the wiki after 10
 SLEEP = time.sleep
+CLOCK = time.monotonic
 
 ALERTS_URL = ("http://kube-prometheus-kube-prome-alertmanager.kube-prometheus.svc:9093"
               "/api/v2/alerts?active=true&silenced=false&inhibited=false")
@@ -28,6 +29,7 @@ PREFECT_URL = "http://prefect-server.prefect.svc:4200/api"
 PREFECT_POOL = "prod-k8s-pool"  # staging uses the same server with another work pool
 PREFECT_FINAL = ["COMPLETED", "FAILED", "CRASHED", "CANCELLED"]
 PREFECT_LATE = timedelta(hours=1)
+PREFECT_BUDGET = 60  # seconds for all flow queries, so that a slow Prefect cannot stop the job
 PREFECT_PAGE = 200  # most deployments that one request returns
 # Number of ready pods, 0 or more; no result means unknown.
 WORKER_QUERY = ('sum(kube_deployment_status_replicas_ready'
@@ -174,13 +176,23 @@ def pods_ready(get, query):
 
 
 def prefect_flows(post, now):
-    """Numbers of the scheduled flows: total, last run OK, next run planned, overdue, OK."""
+    """Numbers of the scheduled flows: total, last run OK, next run planned, overdue, OK.
+
+    Raises TimeoutError when the queries take longer than PREFECT_BUDGET.
+    """
+    end = CLOCK() + PREFECT_BUDGET
+
+    def query(path, body):
+        if CLOCK() > end:
+            raise TimeoutError
+        return post(path, body)
+
     counts = {"total": 0, "last_ok": 0, "scheduled": 0, "late": 0, "ok": 0}
     iso = now.strftime(ISO)
     overdue = (now - PREFECT_LATE).strftime(ISO)
     deployments = []
     while True:
-        page = post("/deployments/filter", {
+        page = query("/deployments/filter", {
             "work_pools": {"name": {"any_": [PREFECT_POOL]}},
             "limit": PREFECT_PAGE, "offset": len(deployments)})
         deployments += page
@@ -195,7 +207,7 @@ def prefect_flows(post, now):
                          "state": {"type": {"any_": types}}}
             if when:  # not expected_start_time: a retry or rescheduled run keeps the old one
                 flow_runs["next_scheduled_start_time"] = when
-            return post("/flow_runs/filter", {"flow_runs": flow_runs, "sort": sort, "limit": 1})
+            return query("/flow_runs/filter", {"flow_runs": flow_runs, "sort": sort, "limit": 1})
 
         last = runs(PREFECT_FINAL, "START_TIME_DESC")
         last_ok = bool(last) and last[0]["state_type"] == "COMPLETED"
