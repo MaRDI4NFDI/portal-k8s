@@ -10,7 +10,7 @@ spec:
     serverSideApply: enabled
   chart:
     spec:
-      version: "40.0.0"
+      version: "40.0.1"
   values:
     ingressRoute:
       dashboard:
