@@ -18,6 +18,11 @@ SLEEP = time.sleep
 
 ALERTS_URL = ("http://kube-prometheus-kube-prome-alertmanager.kube-prometheus.svc:9093"
               "/api/v2/alerts?active=true&silenced=false&inhibited=false")
+PROMETHEUS_URL = ("http://kube-prometheus-kube-prome-prometheus.kube-prometheus.svc:9090"
+                  "/api/v1/query_range?")
+CONNECTIONS_QUERY = ('sum(traefik_open_connections'
+                     '{namespace="production",entrypoint="websecure"})')
+CONNECTIONS_DAYS = 7
 PREVIOUS_URL = ("https://raw.githubusercontent.com/MaRDI4NFDI/portal-status"
                 "/data/status.json")
 
@@ -129,6 +134,22 @@ def count_alerts(alerts):
     return counts
 
 
+def open_connections(get, now):
+    """Open HTTPS connections now and every hour before, as [time, number] pairs.
+
+    Prometheus keeps the samples, so nothing has to be stored between runs.
+    """
+    end = int(now.timestamp())
+    reply = get(PROMETHEUS_URL + urllib.parse.urlencode({
+        "query": CONNECTIONS_QUERY, "step": 3600,
+        "start": end - CONNECTIONS_DAYS * 86400, "end": end}))
+    result = reply["data"]["result"]
+    if not result:
+        raise ValueError("no samples")
+    return [[datetime.fromtimestamp(t, timezone.utc).strftime(ISO), int(float(value))]
+            for t, value in result[0]["values"]]
+
+
 def fetch_previous(get, attempts=3):
     """The last published status. Raises when it cannot be read or is not valid.
 
@@ -176,6 +197,12 @@ def main(output=None, get=get_json, now=None, hello=doip_hello):
         alerts = None
 
     try:
+        connections = open_connections(get, now)
+    except Exception as exc:
+        _log("prometheus", exc)
+        connections = None
+
+    try:
         previous = fetch_previous(get)
         history = merge_history(previous, items, now.date())
     except Exception as exc:
@@ -189,6 +216,7 @@ def main(output=None, get=get_json, now=None, hello=doip_hello):
             "schema": 1,
             "generated_at": now.strftime(ISO),
             "alerts": alerts,
+            "connections": connections,
             "items": items,
             "history": history,
         }, f, indent=2)

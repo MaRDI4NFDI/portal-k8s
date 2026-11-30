@@ -5,6 +5,7 @@ import sys
 import tempfile
 import unittest
 import urllib.error
+import urllib.parse
 from datetime import date, datetime, timezone
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__),
@@ -18,6 +19,7 @@ ASK = {"head": {}, "boolean": True}
 SEARCH = {"search": [{"id": "Q1"}], "success": 1}
 HELLO = {"operation": "hello", "status": "ok"}
 FDO = {"@id": "https://portal.mardi4nfdi.de/entity/Q1"}
+PROM = {"data": {"result": [{"values": [[1796051100, "900"], [1796054700, "1615"]]}]}}
 EMPTY = {"schema": 1, "history": {}}
 
 
@@ -26,7 +28,7 @@ def http_error(code):
 
 
 def fake_get(wiki=WIKI, search=SEARCH, wdqs=ASK, qlever=ASK, doip=HELLO, fdo=FDO,
-             alerts=(), previous=EMPTY):
+             alerts=(), prom=PROM, previous=EMPTY):
     def get(url):
         if "wbsearchentities" in url:
             value = search
@@ -40,6 +42,8 @@ def fake_get(wiki=WIKI, search=SEARCH, wdqs=ASK, qlever=ASK, doip=HELLO, fdo=FDO
             value = doip
         elif "fdo.portal" in url:
             value = fdo
+        elif "query_range" in url:
+            value = prom
         elif "alertmanager" in url:
             value = alerts
         else:
@@ -122,6 +126,26 @@ class CollectTest(unittest.TestCase):
     def test_alertmanager_down(self):
         rc, s = self.run_main(alerts=OSError())
         self.assertEqual((rc, s["alerts"]), (0, None))
+
+    def test_connections(self):
+        _, s = self.run_main()
+        self.assertEqual(s["connections"], [["2026-11-30T15:05:00Z", 900],
+                                            ["2026-11-30T16:05:00Z", 1615]])
+
+    def test_connections_unavailable(self):
+        for bad in (OSError(), {}, {"data": {"result": []}},
+                    {"data": {"result": [{"values": [[1796054700, "NaN"]]}]}}):
+            with self.subTest(bad=bad):
+                rc, s = self.run_main(prom=bad)
+                self.assertEqual((rc, s["connections"]), (0, None))
+                self.assertTrue(all(i["ok"] for i in s["items"].values()))
+
+    def test_connections_query_covers_seven_days_by_hour(self):
+        urls = []
+        collect.open_connections(lambda u: urls.append(u) or PROM, NOW)
+        q = urllib.parse.parse_qs(urllib.parse.urlsplit(urls[0]).query)
+        self.assertEqual(int(q["end"][0]) - int(q["start"][0]), 7 * 86400)
+        self.assertEqual((int(q["end"][0]), q["step"]), (int(NOW.timestamp()), ["3600"]))
 
     def test_history_accumulates_and_expires(self):
         prev = {"schema": 1, "history": {
