@@ -1,4 +1,5 @@
 """Status collector for the MaRDI portal status page (stdlib only)."""
+import base64
 import json
 import os
 import socket
@@ -15,15 +16,26 @@ ISO = "%Y-%m-%dT%H:%M:%SZ"
 HISTORY_DAYS = 30
 TIMEOUT = 12  # seconds; Varnish gives up on the wiki after 10
 SLEEP = time.sleep
+CLOCK = time.monotonic
 
 ALERTS_URL = ("http://kube-prometheus-kube-prome-alertmanager.kube-prometheus.svc:9093"
               "/api/v2/alerts?active=true&silenced=false&inhibited=false")
-PROMETHEUS_URL = ("http://kube-prometheus-kube-prome-prometheus.kube-prometheus.svc:9090"
-                  "/api/v1/query_range?")
+PROMETHEUS_URL = "http://kube-prometheus-kube-prome-prometheus.kube-prometheus.svc:9090/api/v1"
 CONNECTIONS_QUERY = ('sum(traefik_open_connections'
                      '{namespace="production",entrypoint="websecure"})')
 CONNECTIONS_HOURS = 48
 CONNECTIONS_STEP = 15 * 60  # seconds; the interval of the CronJob
+PREFECT_URL = "http://prefect-server.prefect.svc:4200/api"
+PREFECT_POOL = "prod-k8s-pool"  # staging uses the same server with another work pool
+PREFECT_FINAL = ["COMPLETED", "FAILED", "CRASHED", "CANCELLED"]
+PREFECT_LATE = timedelta(hours=1)
+PREFECT_BUDGET = 60  # seconds for all flow queries, so that a slow Prefect cannot stop the job
+PREFECT_PAGE = 200  # most deployments that one request returns
+# Number of ready pods, 0 or more; no result means unknown.
+WORKER_QUERY = ('sum(kube_deployment_status_replicas_ready'
+                '{namespace="production",deployment="prefect-worker"})')
+DATABASE_QUERY = ('sum(kube_pod_status_ready'
+                  '{namespace="prefect",pod=~"postgresql-.*",condition="true"})')
 PREVIOUS_URL = ("https://raw.githubusercontent.com/MaRDI4NFDI/portal-status"
                 "/data/status.json")
 
@@ -78,10 +90,12 @@ def _log(source, exc):
     print(f"{source}: {type(exc).__name__}", file=sys.stderr)
 
 
-def get_json(url, timeout=TIMEOUT):
-    req = urllib.request.Request(url, headers={
+def get_json(url, timeout=TIMEOUT, body=None, headers=None):
+    data = None if body is None else json.dumps(body).encode()
+    req = urllib.request.Request(url, data=data, headers={
         "User-Agent": USER_AGENT,
-        "Accept": "application/sparql-results+json, application/json"})
+        "Accept": "application/sparql-results+json, application/json",
+        "Content-Type": "application/json", **(headers or {})})
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         return json.loads(resp.read().decode())
 
@@ -141,7 +155,7 @@ def open_connections(get, now):
     Prometheus keeps the samples, so nothing has to be stored between runs.
     """
     end = int(now.timestamp())
-    reply = get(PROMETHEUS_URL + urllib.parse.urlencode({
+    reply = get(PROMETHEUS_URL + "/query_range?" + urllib.parse.urlencode({
         "query": CONNECTIONS_QUERY, "step": CONNECTIONS_STEP,
         "start": end - CONNECTIONS_HOURS * 3600, "end": end}))
     result = reply["data"]["result"]
@@ -149,6 +163,102 @@ def open_connections(get, now):
         raise ValueError("no samples")
     return [[datetime.fromtimestamp(t, timezone.utc).strftime(ISO), int(float(value))]
             for t, value in result[0]["values"]]
+
+
+def prefect_post(path, body):
+    auth = base64.b64encode(os.environ["PREFECT_AUTH_STRING"].encode()).decode()
+    return get_json(PREFECT_URL + path, body=body, headers={"Authorization": f"Basic {auth}"})
+
+
+def pods_ready(get, query):
+    reply = get(PROMETHEUS_URL + "/query?" + urllib.parse.urlencode({"query": query}))
+    return float(reply["data"]["result"][0]["value"][1]) > 0
+
+
+def prefect_flows(post, now):
+    """Numbers of the scheduled flows: total, last run OK, next run planned, overdue, OK.
+
+    Raises TimeoutError when the queries take longer than PREFECT_BUDGET.
+    """
+    end = CLOCK() + PREFECT_BUDGET
+
+    def query(path, body):
+        if CLOCK() > end:
+            raise TimeoutError
+        return post(path, body)
+
+    counts = {"total": 0, "last_ok": 0, "scheduled": 0, "late": 0, "ok": 0}
+    iso = now.strftime(ISO)
+    overdue = (now - PREFECT_LATE).strftime(ISO)
+    deployments = []
+    while True:
+        page = query("/deployments/filter", {
+            "work_pools": {"name": {"any_": [PREFECT_POOL]}},
+            "limit": PREFECT_PAGE, "offset": len(deployments)})
+        deployments += page
+        if len(page) < PREFECT_PAGE:
+            break
+    for dep in deployments:
+        if dep["paused"] or not any(s["active"] for s in dep["schedules"]):
+            continue
+
+        def runs(types, sort, **when):
+            flow_runs = {"deployment_id": {"any_": [dep["id"]]},
+                         "state": {"type": {"any_": types}}}
+            if when:  # not expected_start_time: a retry or rescheduled run keeps the old one
+                flow_runs["next_scheduled_start_time"] = when
+            return query("/flow_runs/filter", {"flow_runs": flow_runs, "sort": sort, "limit": 1})
+
+        last = runs(PREFECT_FINAL, "START_TIME_DESC")
+        last_ok = bool(last) and last[0]["state_type"] == "COMPLETED"
+        planned = bool(runs(["SCHEDULED"], "NEXT_SCHEDULED_START_TIME_ASC", after_=iso))
+        late = bool(runs(["SCHEDULED"], "NEXT_SCHEDULED_START_TIME_ASC", before_=overdue))
+        counts["total"] += 1
+        counts["last_ok"] += last_ok
+        counts["scheduled"] += planned
+        counts["late"] += late
+        counts["ok"] += last_ok and planned and not late
+    return counts
+
+
+def attempt(source, func):
+    """The result of func, or None (unknown) when it cannot be determined."""
+    try:
+        return func()
+    except Exception as exc:
+        _log(source, exc)
+        return None
+
+
+def all_ok(values):
+    """False when one is False, otherwise None (unknown) when one is None."""
+    return False if False in values else None if None in values else True
+
+
+def collect_prefect(get, post, now):
+    """Items and flow numbers of the workflow server. "ok" is None when unknown."""
+    parts = [
+        ("server", "Server", check("prefect.server", lambda: get(PREFECT_URL + "/health") is True)),
+        ("worker", "Worker", attempt("prometheus worker", lambda: pods_ready(get, WORKER_QUERY))),
+        ("database", "Database",
+         attempt("prometheus database", lambda: pods_ready(get, DATABASE_QUERY))),
+    ]
+    flows = attempt("prefect flows", lambda: prefect_flows(post, now))
+    flows_ok = None
+    if flows is None:
+        parts.append(("scheduler", "Scheduler", None))
+    elif flows["total"]:
+        # A working scheduler keeps a planned run for every scheduled flow.
+        parts.append(("scheduler", "Scheduler", flows["scheduled"] == flows["total"]))
+        flows_ok = flows["ok"] == flows["total"]
+    components = all_ok([ok for _, _, ok in parts])
+    if flows is not None and not flows["total"]:
+        # Nothing is scheduled: unknown (keeps its history), but no fault of the components.
+        parts.append(("scheduler", "Scheduler", None))
+    parts.append(("components", "All components", components))
+    parts.append(("flows", "All flows", flows_ok))
+    return {f"prefect.{key}": {"group": "prefect", "name": name, "ok": ok}
+            for key, name, ok in parts}, flows
 
 
 def fetch_previous(get, attempts=3):
@@ -177,19 +287,22 @@ def merge_history(previous, items, today):
     history = {}
     for key, item in items.items():
         days = {d: list(v) for d, v in (old.get(key) or {}).items() if d > cutoff}
-        up, total = days.get(day, [0, 0])
-        days[day] = [up + (1 if item["ok"] else 0), total + 1]
+        if item["ok"] is not None:  # None: unknown, not counted
+            up, total = days.get(day, [0, 0])
+            days[day] = [up + (1 if item["ok"] else 0), total + 1]
         history[key] = days
     return history
 
 
-def main(output=None, get=get_json, now=None, hello=doip_hello):
+def main(output=None, get=get_json, now=None, hello=doip_hello, post=prefect_post):
     output = output or os.environ.get("OUTPUT", "/work/status.json")
     now = now or datetime.now(timezone.utc)
 
     items = {key: {"group": "public", "name": name,
                    "ok": check_service(key, url, reply_ok, get, hello)}
              for key, name, url, reply_ok in SERVICES}
+    prefect, flows = collect_prefect(get, post, now)
+    items.update(prefect)
 
     try:
         alerts = count_alerts(get(ALERTS_URL))
@@ -219,6 +332,7 @@ def main(output=None, get=get_json, now=None, hello=doip_hello):
             "alerts": alerts,
             "connections": connections,
             "items": items,
+            "flows": flows,
             "history": history,
         }, f, indent=2)
     return 0
