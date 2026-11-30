@@ -41,6 +41,7 @@ resources:
   - logging-opensearch
   - logstash
   - logstash-dashboards
+  - status-page
 
 patches:
   - target:
