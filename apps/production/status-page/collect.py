@@ -1,6 +1,9 @@
 """Hourly status collector for the MaRDI portal status page (stdlib only)."""
 import json
 import os
+import socket
+import ssl
+import struct
 import sys
 import time
 import urllib.parse
@@ -10,6 +13,7 @@ from datetime import datetime, timedelta, timezone
 USER_AGENT = "mardi-status-page"
 ISO = "%Y-%m-%dT%H:%M:%SZ"
 HISTORY_DAYS = 30
+TIMEOUT = 12  # seconds; Varnish gives up on the wiki after 10
 SLEEP = time.sleep
 
 ALERTS_URL = ("http://kube-prometheus-kube-prome-alertmanager.kube-prometheus.svc:9093"
@@ -23,30 +27,52 @@ def wikibase_ok(reply):
     return isinstance(reply["query"]["statistics"]["pages"], int)
 
 
-def wdqs_ok(reply):
+def search_ok(reply):
+    return len(reply["search"]) > 0
+
+
+def ask_ok(reply):
     return reply["boolean"] is True
 
 
-# (key, name, url, reply check)
+def doip_ok(reply):
+    return reply["operation"] == "hello" and reply["status"] == "ok"
+
+
+def fdo_ok(reply):
+    return reply["@id"].endswith("/Q1")
+
+
+ASK_QUERY = "/sparql?" + urllib.parse.urlencode({"query": "ASK { ?s ?p ?o }"})
+WIKI_API = "https://portal.mardi4nfdi.de/w/api.php?format=json&requestid={id}"
+
+# (key, name, url, reply check). "{id}" is replaced by a new value for every request:
+# Varnish caches an error page for 30 s, so a retry would only see the same error.
 SERVICES = [
     # The API, not a wiki page: Varnish can serve pages while MediaWiki is down.
     ("web.wikibase", "Wikibase",
-     "https://portal.mardi4nfdi.de/w/api.php?action=query&meta=siteinfo"
-     "&siprop=statistics&format=json",
-     wikibase_ok),
+     WIKI_API + "&action=query&meta=siteinfo&siprop=statistics", wikibase_ok),
+    ("web.search", "Search",
+     WIKI_API + "&action=wbsearchentities&search=algebra&language=en&limit=1", search_ok),
     # The SPARQL endpoint, not the UI: the UI loads while the backend is down.
-    ("web.wdqs", "WDQS",
-     "https://query.portal.mardi4nfdi.de/sparql?"
-     + urllib.parse.urlencode({"query": "ASK { ?s ?p ?o }"}),
-     wdqs_ok),
+    ("web.wdqs", "WDQS", "https://query.portal.mardi4nfdi.de" + ASK_QUERY, ask_ok),
+    ("web.qlever", "QLever", "https://qlever.portal.mardi4nfdi.de" + ASK_QUERY, ask_ok),
+    ("web.doip", "DOIP server", "https://doip.portal.mardi4nfdi.de/doip/hello", doip_ok),
+    ("web.fdo", "FDO server", "https://fdo.portal.mardi4nfdi.de/fdo/Q1", fdo_ok),
 ]
+
+# Services that must also answer a DOIP hello on their TCP port: key -> (host, port).
+DOIP_ENDPOINTS = {"web.doip": ("doip.portal.mardi4nfdi.de", 3567)}
+# DOIP header: version, message type, operation, flags, object id length, payload length.
+DOIP_HEADER = struct.Struct(">BBBBHI")
+DOIP_VERSION, DOIP_REQUEST, DOIP_RESPONSE, DOIP_HELLO = 0x02, 0x01, 0x02, 0x01
 
 
 def _log(source, exc):
     print(f"{source}: {type(exc).__name__}", file=sys.stderr)
 
 
-def get_json(url, timeout=10):
+def get_json(url, timeout=TIMEOUT):
     req = urllib.request.Request(url, headers={
         "User-Agent": USER_AGENT,
         "Accept": "application/sparql-results+json, application/json"})
@@ -54,10 +80,29 @@ def get_json(url, timeout=10):
         return json.loads(resp.read().decode())
 
 
-def check_service(key, url, reply_ok, get):
+def doip_hello(host, port, timeout=TIMEOUT):
+    """Send a DOIP hello over TLS; True when the server answers it with a response."""
+    context = ssl.create_default_context()
+    # The server uses a self-signed certificate (CN=localhost), so it cannot be verified.
+    context.check_hostname = False
+    context.verify_mode = ssl.CERT_NONE
+    with socket.create_connection((host, port), timeout=timeout) as raw:
+        with context.wrap_socket(raw, server_hostname=host) as conn:
+            conn.sendall(DOIP_HEADER.pack(DOIP_VERSION, DOIP_REQUEST, DOIP_HELLO, 0, 0, 0))
+            reply = b""
+            while len(reply) < DOIP_HEADER.size:
+                chunk = conn.recv(DOIP_HEADER.size - len(reply))
+                if not chunk:
+                    return False
+                reply += chunk
+    version, msg_type, operation = DOIP_HEADER.unpack(reply)[:3]
+    return (version, msg_type, operation) == (DOIP_VERSION, DOIP_RESPONSE, DOIP_HELLO)
+
+
+def check(key, probe):
     for attempt in range(2):
         try:
-            if reply_ok(get(url)):
+            if probe():
                 return True
             print(f"{key}: unexpected reply", file=sys.stderr)
         except Exception as exc:
@@ -65,6 +110,14 @@ def check_service(key, url, reply_ok, get):
         if attempt == 0:
             SLEEP(5)
     return False
+
+
+def check_service(key, url, reply_ok, get, hello):
+    if not check(key, lambda: reply_ok(get(url.replace("{id}", str(time.time_ns()))))):
+        return False
+    if key not in DOIP_ENDPOINTS:
+        return True
+    return check(f"{key} tcp", lambda: hello(*DOIP_ENDPOINTS[key]))
 
 
 def count_alerts(alerts):
@@ -108,12 +161,12 @@ def merge_history(previous, items, today):
     return history
 
 
-def main(output=None, get=get_json, now=None):
+def main(output=None, get=get_json, now=None, hello=doip_hello):
     output = output or os.environ.get("OUTPUT", "/work/status.json")
     now = now or datetime.now(timezone.utc)
 
     items = {key: {"group": "public", "name": name,
-                   "ok": check_service(key, url, reply_ok, get)}
+                   "ok": check_service(key, url, reply_ok, get, hello)}
              for key, name, url, reply_ok in SERVICES}
 
     try:

@@ -15,6 +15,9 @@ collect.SLEEP = lambda s: None
 NOW = datetime(2026, 11, 30, 16, 5, tzinfo=timezone.utc)
 WIKI = {"query": {"statistics": {"pages": 5}}}
 ASK = {"head": {}, "boolean": True}
+SEARCH = {"search": [{"id": "Q1"}], "success": 1}
+HELLO = {"operation": "hello", "status": "ok"}
+FDO = {"@id": "https://portal.mardi4nfdi.de/entity/Q1"}
 EMPTY = {"schema": 1, "history": {}}
 
 
@@ -22,12 +25,21 @@ def http_error(code):
     return urllib.error.HTTPError("u", code, "x", None, None)
 
 
-def fake_get(wiki=WIKI, wdqs=ASK, alerts=(), previous=EMPTY):
+def fake_get(wiki=WIKI, search=SEARCH, wdqs=ASK, qlever=ASK, doip=HELLO, fdo=FDO,
+             alerts=(), previous=EMPTY):
     def get(url):
-        if "api.php" in url:
+        if "wbsearchentities" in url:
+            value = search
+        elif "api.php" in url:
             value = wiki
-        elif "/sparql" in url:
+        elif "query.portal" in url:
             value = wdqs
+        elif "qlever.portal" in url:
+            value = qlever
+        elif "doip.portal" in url:
+            value = doip
+        elif "fdo.portal" in url:
+            value = fdo
         elif "alertmanager" in url:
             value = alerts
         else:
@@ -39,10 +51,10 @@ def fake_get(wiki=WIKI, wdqs=ASK, alerts=(), previous=EMPTY):
 
 
 class CollectTest(unittest.TestCase):
-    def run_main(self, **kw):
+    def run_main(self, hello=lambda host, port: True, **kw):
         with tempfile.TemporaryDirectory() as d:
             path = os.path.join(d, "status.json")
-            rc = collect.main(path, fake_get(**kw), NOW)
+            rc = collect.main(path, fake_get(**kw), NOW, hello)
             if not os.path.exists(path):
                 return rc, None
             with open(path) as f:
@@ -53,7 +65,9 @@ class CollectTest(unittest.TestCase):
                                       {"labels": {"severity": "none"}}])
         self.assertEqual(rc, 0)
         self.assertEqual(s["generated_at"], "2026-11-30T16:05:00Z")
-        self.assertEqual([i["name"] for i in s["items"].values()], ["Wikibase", "WDQS"])
+        self.assertEqual(
+            [i["name"] for i in s["items"].values()],
+            ["Wikibase", "Search", "WDQS", "QLever", "DOIP server", "FDO server"])
         self.assertTrue(all(i["ok"] for i in s["items"].values()))
         self.assertEqual(s["alerts"], {"warning": 1, "critical": 0})
         self.assertEqual(s["history"]["web.wdqs"], {"2026-11-30": [1, 1]})
@@ -62,7 +76,8 @@ class CollectTest(unittest.TestCase):
         for bad in ({"error": {"code": "internal_api_error"}}, [], None,
                     http_error(503), TimeoutError()):
             with self.subTest(bad=bad):
-                _, s = self.run_main(wiki=bad, wdqs=bad)
+                _, s = self.run_main(wiki=bad, search=bad, wdqs=bad, qlever=bad,
+                                     doip=bad, fdo=bad)
                 self.assertFalse(any(i["ok"] for i in s["items"].values()))
 
     def test_empty_triple_store_is_down(self):
@@ -70,15 +85,39 @@ class CollectTest(unittest.TestCase):
         self.assertFalse(s["items"]["web.wdqs"]["ok"])
         self.assertTrue(s["items"]["web.wikibase"]["ok"])
 
-    def test_retry_once(self):
-        replies = [TimeoutError(), ASK]
+    def test_search_without_results_is_down(self):
+        _, s = self.run_main(search={"search": [], "success": 1})
+        self.assertFalse(s["items"]["web.search"]["ok"])
+        self.assertTrue(s["items"]["web.wikibase"]["ok"])
+
+    def test_doip_needs_http_and_tcp(self):
+        def refused(host, port):
+            raise ConnectionRefusedError
+        for hello in (lambda host, port: False, refused):
+            _, s = self.run_main(hello=hello)
+            self.assertEqual([k for k, i in s["items"].items() if not i["ok"]], ["web.doip"])
+        _, s = self.run_main(doip={"operation": "hello", "status": "error"})
+        self.assertFalse(s["items"]["web.doip"]["ok"])
+
+    def test_retry_once_with_a_new_request_id(self):
+        replies, urls = [TimeoutError(), ASK], []
 
         def get(url):
+            urls.append(url)
             r = replies.pop(0)
             if isinstance(r, Exception):
                 raise r
             return r
-        self.assertTrue(collect.check_service("k", "u", collect.wdqs_ok, get))
+        self.assertTrue(collect.check_service("k", "u?{id}", collect.ask_ok, get, None))
+        self.assertEqual(len(set(urls)), 2)
+        self.assertNotIn("{id}", "".join(urls))
+
+    def test_new_service_keeps_the_history_of_the_others(self):
+        prev = {"schema": 1, "history": {"web.wdqs": {"2026-11-29": [24, 24]}}}
+        _, s = self.run_main(previous=prev)
+        self.assertEqual(s["history"]["web.wdqs"],
+                         {"2026-11-29": [24, 24], "2026-11-30": [1, 1]})
+        self.assertEqual(s["history"]["web.qlever"], {"2026-11-30": [1, 1]})
 
     def test_alertmanager_down(self):
         rc, s = self.run_main(alerts=OSError())
