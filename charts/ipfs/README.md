@@ -146,6 +146,8 @@ Set `dlockss.enabled` to run [D-LOCKSS](https://github.com/gipplab/D-LOCKSS) in 
 
 `dlockss.nodeName` is the name shown in the monitor. Copy files to ingest into `/data/ingest` in the `dlockss` container.
 
+Kubo keeps connections to the nodes in `dlockss.trustedPeers` through [`Peering.Peers`](https://github.com/ipfs/kubo/blob/master/docs/config.md#peeringpeers). Other nodes cannot dial this node from outside the cluster, but they can copy its files over a connection it opened.
+
 ### Signed uploads
 
 With `public: true` and `dlockss.publicUpload: true`, Traefik routes
