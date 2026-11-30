@@ -1,4 +1,4 @@
-"""Hourly status collector for the MaRDI portal status page (stdlib only)."""
+"""Status collector for the MaRDI portal status page (stdlib only)."""
 import json
 import os
 import socket
@@ -22,7 +22,8 @@ PROMETHEUS_URL = ("http://kube-prometheus-kube-prome-prometheus.kube-prometheus.
                   "/api/v1/query_range?")
 CONNECTIONS_QUERY = ('sum(traefik_open_connections'
                      '{namespace="production",entrypoint="websecure"})')
-CONNECTIONS_DAYS = 7
+CONNECTIONS_HOURS = 48
+CONNECTIONS_STEP = 15 * 60  # seconds; the interval of the CronJob
 PREVIOUS_URL = ("https://raw.githubusercontent.com/MaRDI4NFDI/portal-status"
                 "/data/status.json")
 
@@ -135,14 +136,14 @@ def count_alerts(alerts):
 
 
 def open_connections(get, now):
-    """Open HTTPS connections now and every hour before, as [time, number] pairs.
+    """Open HTTPS connections now and every 15 minutes before, as [time, number] pairs.
 
     Prometheus keeps the samples, so nothing has to be stored between runs.
     """
     end = int(now.timestamp())
     reply = get(PROMETHEUS_URL + urllib.parse.urlencode({
-        "query": CONNECTIONS_QUERY, "step": 3600,
-        "start": end - CONNECTIONS_DAYS * 86400, "end": end}))
+        "query": CONNECTIONS_QUERY, "step": CONNECTIONS_STEP,
+        "start": end - CONNECTIONS_HOURS * 3600, "end": end}))
     result = reply["data"]["result"]
     if not result:
         raise ValueError("no samples")

@@ -3,7 +3,7 @@ kind: CronJob
 metadata:
   name: status-page
 spec:
-  schedule: "5 * * * *"
+  schedule: "5,20,35,50 * * * *"
   startingDeadlineSeconds: 600
   concurrencyPolicy: Forbid
   successfulJobsHistoryLimit: 1

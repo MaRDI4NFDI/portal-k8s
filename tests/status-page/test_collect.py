@@ -140,12 +140,12 @@ class CollectTest(unittest.TestCase):
                 self.assertEqual((rc, s["connections"]), (0, None))
                 self.assertTrue(all(i["ok"] for i in s["items"].values()))
 
-    def test_connections_query_covers_seven_days_by_hour(self):
+    def test_connections_query_covers_48_hours_in_15_minute_steps(self):
         urls = []
         collect.open_connections(lambda u: urls.append(u) or PROM, NOW)
         q = urllib.parse.parse_qs(urllib.parse.urlsplit(urls[0]).query)
-        self.assertEqual(int(q["end"][0]) - int(q["start"][0]), 7 * 86400)
-        self.assertEqual((int(q["end"][0]), q["step"]), (int(NOW.timestamp()), ["3600"]))
+        self.assertEqual(int(q["end"][0]) - int(q["start"][0]), 48 * 3600)
+        self.assertEqual((int(q["end"][0]), q["step"]), (int(NOW.timestamp()), ["900"]))
 
     def test_history_accumulates_and_expires(self):
         prev = {"schema": 1, "history": {
