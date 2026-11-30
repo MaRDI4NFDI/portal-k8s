@@ -1,4 +1,4 @@
-"""Run: python3 -m unittest discover -s tests (in apps/production/status-page)."""
+"""Run: python3 -m unittest discover -s tests/status-page"""
 import json
 import os
 import sys
@@ -7,7 +7,8 @@ import unittest
 import urllib.error
 from datetime import date, datetime, timezone
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+sys.path.insert(0, os.path.join(os.path.dirname(__file__),
+                                "../../apps/production/status-page"))
 import collect  # noqa: E402
 
 collect.SLEEP = lambda s: None

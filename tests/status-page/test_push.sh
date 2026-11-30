@@ -1,7 +1,7 @@
 #!/bin/sh
-# Test for push.sh. Run: sh tests/test_push.sh
+# Test for push.sh. Run: sh tests/status-page/test_push.sh
 set -eu
-here=$(cd "$(dirname "$0")/.." && pwd)
+here=$(cd "$(dirname "$0")/../../apps/production/status-page" && pwd)
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
 fail() { echo "FAIL: $*" >&2; exit 1; }
