@@ -454,6 +454,15 @@ entries:
   importer:
   - apiVersion: v2
     appVersion: 1.0.0
+    created: "2026-11-30T11:00:28.986396266Z"
+    description: A Helm chart for the MaRDI importer utilities
+    digest: e66256f723891641620bb13150852f221aac83a77541d4566870d9c437c82195
+    name: importer
+    urls:
+    - https://github.com/MaRDI4NFDI/portal-k8s/releases/download/importer-0.1.33/importer-0.1.33.tgz
+    version: 0.1.33
+  - apiVersion: v2
+    appVersion: 1.0.0
     created: "2026-10-13T09:15:17.138229967Z"
     description: A Helm chart for the MaRDI importer utilities
     digest: 7a83c292aadcf5fca9b9119bcabf0a42ddeb0eee65b6fd7c64d0dc4c4d4014ec
@@ -4170,4 +4179,4 @@ entries:
     urls:
     - https://github.com/MaRDI4NFDI/portal-k8s/releases/download/wikibase-core-0.1.0/wikibase-core-0.1.0.tgz
     version: 0.1.0
-generated: "2026-11-27T16:04:19.105622872Z"
+generated: "2026-11-30T11:00:28.986997632Z"
