@@ -22,6 +22,22 @@ data:
     ipfs config --json Gateway.NoFetch true
     {{- if .Values.public }}
     ipfs config --json Addresses.AppendAnnounce '["/dns4/ipfs.{{ .Values.global.baseDomain }}/tcp/4001","/dns4/ipfs.{{ .Values.global.baseDomain }}/udp/4001/quic-v1"]'
+    # Traefik forwards the swarm traffic from its pod IP in 10.0.0.0/8. The
+    # server profile's Swarm.AddrFilters also refuse incoming connections from it.
+    ipfs config --json Swarm.AddrFilters "$(ipfs config Swarm.AddrFilters | sed '\|"/ip4/10.0.0.0/ipcidr/8"|d')"
+    # All peers arrive from Traefik's IP, and the resource manager accepts only
+    # 8 connections per IP. Kubo has no setting for that limit.
+    ipfs config --json Swarm.ResourceMgr.Enabled false
+    {{- end }}
+    {{- if and .Values.dlockss.enabled .Values.dlockss.trustedPeers }}
+    # Keep connections to the trusted D-LOCKSS nodes. Other nodes cannot dial
+    # this node, but they can copy its files over a connection it opened.
+    self=$(ipfs config Identity.PeerID)
+    peers=""
+    for id in {{ join " " .Values.dlockss.trustedPeers }}; do
+      [ "$id" = "$self" ] || peers="$peers{\"ID\": \"$id\"},"
+    done
+    ipfs config --json Peering.Peers "[${peers%,}]"
     {{- end }}
     {{- if .Values.admin.enabled }}
     ipfs config --json API.HTTPHeaders.Access-Control-Allow-Origin '["https://{{ default (printf "ipfs-admin.%s" .Values.global.baseDomain) .Values.admin.hostname }}","http://127.0.0.1:5001","http://localhost:5001"]'

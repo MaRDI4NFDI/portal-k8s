@@ -5,7 +5,7 @@ metadata:
 spec:
   chart:
     spec:
-      version: "0.2.7"
+      version: "0.2.9"
   values:
     rpc:
       inCluster: true
@@ -18,7 +18,7 @@ spec:
       publicUpload: true
       image:
         repository: ghcr.io/gipplab/dlockss-single-node
-        tag: "bd4131f@sha256:f118395d10640da396101b292b2cc06cd1807fddd6cb57844b0aab57d4ce1ad1"
+        tag: "556404f@sha256:ec3bc417490af411e5e91c9adc40a5e83026dca3315153d8e0c52a775c09dc00"
       env:
         DLOCKSS_WIKI_API: https://portal.mardi4nfdi.de/w/rest.php
       trustedPeers:

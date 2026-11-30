@@ -19,6 +19,13 @@ Only settings that differ from the Kubo or Kubernetes defaults are specified:
   behind Traefik.
 - Traefik sends HTTPS gateway requests to port 8080. It sends IPFS TCP and QUIC
   traffic from its port 4001 entrypoints to the corresponding Service ports.
+  Its UDP entrypoint keeps idle sessions for 60s instead of 3s, longer than
+  the 15s between QUIC keepalives.
+- Traefik connects to Kubo from its pod IP in 10.0.0.0/8, so this range is
+  removed from the server profile's `Swarm.AddrFilters`, which also apply to
+  incoming connections. As all peers then share Traefik's IP, the
+  [resource manager](https://github.com/ipfs/kubo/blob/master/docs/libp2p-resource-management.md)
+  is disabled: it accepts only 8 connections per IP.
 
 The RPC API listens only on the pod's loopback interface and is not included
 directly in the Service, so it has no public route.
@@ -145,6 +152,8 @@ ipfs --api=/ip4/127.0.0.1/tcp/5001 config Import
 Set `dlockss.enabled` to run [D-LOCKSS](https://github.com/gipplab/D-LOCKSS) in this Pod. Production does this. The container reads `Identity.PrivKey` from the Kubo repo and talks to `127.0.0.1:5001`. Pins go into the Kubo volume. Cluster state and `/data/ingest` are on the separate `dlockss` claim.
 
 `dlockss.nodeName` is the name shown in the monitor. Copy files to ingest into `/data/ingest` in the `dlockss` container.
+
+Kubo keeps connections to the nodes in `dlockss.trustedPeers` through [`Peering.Peers`](https://github.com/ipfs/kubo/blob/master/docs/config.md#peeringpeers). Other nodes cannot dial this node from outside the cluster, but they can copy its files over a connection it opened.
 
 ### Signed uploads
 
