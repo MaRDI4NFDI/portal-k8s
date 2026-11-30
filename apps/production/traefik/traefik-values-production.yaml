@@ -3,6 +3,11 @@ kind: HelmRelease
 metadata:
   name: traefik
 spec:
+  # Client-side patches match Service ports by number only and
+  # dropped UDP 4001 next to TCP 4001. Server-side apply keys
+  # them by number and protocol.
+  upgrade:
+    serverSideApply: enabled
   chart:
     spec:
       version: "40.0.0"

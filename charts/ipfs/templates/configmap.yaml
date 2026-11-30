@@ -21,7 +21,10 @@ data:
     {{- end }}
     ipfs config --json Gateway.NoFetch true
     {{- if .Values.public }}
-    ipfs config --json Addresses.AppendAnnounce '["/dns4/ipfs.{{ .Values.global.baseDomain }}/tcp/4001","/dns4/ipfs.{{ .Values.global.baseDomain }}/udp/4001/quic-v1"]'
+    ipfs config --json Addresses.AppendAnnounce '["/dns4/ipfs.{{ .Values.global.baseDomain }}/tcp/4001","/dns4/ipfs.{{ .Values.global.baseDomain }}/udp/4001/quic-v1","/dns4/ipfs.{{ .Values.global.baseDomain }}/tcp/443/tls/sni/ipfs.{{ .Values.global.baseDomain }}/ws"]'
+    # Kubo's defaults plus WebSocket on port 4001, which Kubo shares with TCP.
+    # Traefik terminates TLS on 443 and passes WebSocket requests to it.
+    ipfs config --json Addresses.Swarm '["/ip4/0.0.0.0/tcp/4001","/ip4/0.0.0.0/tcp/4001/ws","/ip6/::/tcp/4001","/ip4/0.0.0.0/udp/4001/webrtc-direct","/ip4/0.0.0.0/udp/4001/quic-v1","/ip4/0.0.0.0/udp/4001/quic-v1/webtransport","/ip6/::/udp/4001/webrtc-direct","/ip6/::/udp/4001/quic-v1","/ip6/::/udp/4001/quic-v1/webtransport"]'
     # Traefik forwards the swarm traffic from its pod IP in 10.0.0.0/8. The
     # server profile's Swarm.AddrFilters also refuse incoming connections from it.
     ipfs config --json Swarm.AddrFilters "$(ipfs config Swarm.AddrFilters | sed '\|"/ip4/10.0.0.0/ipcidr/8"|d')"
