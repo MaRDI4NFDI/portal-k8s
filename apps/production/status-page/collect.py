@@ -193,14 +193,14 @@ def prefect_flows(post, now):
         def runs(types, sort, **when):
             flow_runs = {"deployment_id": {"any_": [dep["id"]]},
                          "state": {"type": {"any_": types}}}
-            if when:
-                flow_runs["expected_start_time"] = when
+            if when:  # not expected_start_time: a retry or rescheduled run keeps the old one
+                flow_runs["next_scheduled_start_time"] = when
             return post("/flow_runs/filter", {"flow_runs": flow_runs, "sort": sort, "limit": 1})
 
         last = runs(PREFECT_FINAL, "START_TIME_DESC")
         last_ok = bool(last) and last[0]["state_type"] == "COMPLETED"
-        planned = bool(runs(["SCHEDULED"], "EXPECTED_START_TIME_ASC", after_=iso))
-        late = bool(runs(["SCHEDULED"], "EXPECTED_START_TIME_ASC", before_=overdue))
+        planned = bool(runs(["SCHEDULED"], "NEXT_SCHEDULED_START_TIME_ASC", after_=iso))
+        late = bool(runs(["SCHEDULED"], "NEXT_SCHEDULED_START_TIME_ASC", before_=overdue))
         counts["total"] += 1
         counts["last_ok"] += last_ok
         counts["scheduled"] += planned
@@ -239,7 +239,11 @@ def collect_prefect(get, post, now):
         # A working scheduler keeps a planned run for every scheduled flow.
         parts.append(("scheduler", "Scheduler", flows["scheduled"] == flows["total"]))
         flows_ok = flows["ok"] == flows["total"]
-    parts.append(("components", "All components", all_ok([ok for _, _, ok in parts])))
+    components = all_ok([ok for _, _, ok in parts])
+    if flows is not None and not flows["total"]:
+        # Nothing is scheduled: unknown (keeps its history), but no fault of the components.
+        parts.append(("scheduler", "Scheduler", None))
+    parts.append(("components", "All components", components))
     parts.append(("flows", "All flows", flows_ok))
     return {f"prefect.{key}": {"group": "prefect", "name": name, "ok": ok}
             for key, name, ok in parts}, flows

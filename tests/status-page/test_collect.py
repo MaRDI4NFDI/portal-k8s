@@ -78,7 +78,9 @@ def fake_post(flows):
                     for i, f in enumerate(flows)][body["offset"]:body["offset"] + body["limit"]]
         runs = body["flow_runs"]
         f = flows[runs["deployment_id"]["any_"][0]]
-        when = runs.get("expected_start_time", {})
+        # expected_start_time is kept when a run is rescheduled or retried, so it must not be used.
+        assert "expected_start_time" not in runs
+        when = runs.get("next_scheduled_start_time", {})
         if "after_" in when:
             return [{}] if f["planned"] else []
         if "before_" in when:
@@ -213,9 +215,10 @@ class CollectTest(unittest.TestCase):
         self.assertEqual(s["flows"]["total"], 401)
 
     def test_prefect_without_scheduled_flows(self):
-        ok, _ = self.prefect(flows=())
-        self.assertNotIn("scheduler", ok)
-        self.assertEqual((ok["components"], ok["flows"]), (True, None))
+        prev = {"schema": 1, "history": {"prefect.scheduler": {"2026-11-29": [96, 96]}}}
+        ok, s = self.prefect(flows=(), previous=prev)
+        self.assertEqual((ok["scheduler"], ok["components"], ok["flows"]), (None, True, None))
+        self.assertEqual(s["history"]["prefect.scheduler"], {"2026-11-29": [96, 96]})
 
     def test_prefect_login_fails(self):
         ok, s = self.prefect(flows=http_error(401))
