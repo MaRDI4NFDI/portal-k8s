@@ -1,0 +1,41 @@
+# status.portal.mardi4nfdi.de redirects to the status page on GitHub Pages.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: status-page-tls
+spec:
+  secretName: status-page-tls
+  issuerRef:
+    name: letsencrypt-prod
+    kind: ClusterIssuer
+  dnsNames:
+    - status.portal.mardi4nfdi.de
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: status-page-redirect
+spec:
+  redirectRegex:
+    regex: ^.*$
+    replacement: https://mardi4nfdi.github.io/portal-status/
+    # Temporary (302), so that browsers do not remember it.
+    permanent: false
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: status-page
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - kind: Rule
+      match: Host(`status.portal.mardi4nfdi.de`)
+      middlewares:
+        - name: status-page-redirect
+      services:
+        - kind: TraefikService
+          name: noop@internal
+  tls:
+    secretName: status-page-tls
