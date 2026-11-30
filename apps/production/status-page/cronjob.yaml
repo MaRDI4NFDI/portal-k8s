@@ -28,6 +28,13 @@ spec:
               env:
                 - name: PYTHONDONTWRITEBYTECODE
                   value: "1"
+                # Login of the Prefect API ("user:password"); only this container gets it.
+                - name: PREFECT_AUTH_STRING
+                  valueFrom:
+                    secretKeyRef:
+                      name: prefect-server-auth
+                      key: auth-string
+                      optional: true
               resources:
                 requests: {cpu: 50m, memory: 64Mi}
                 limits: {cpu: 200m, memory: 128Mi}
