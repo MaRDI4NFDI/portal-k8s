@@ -3,7 +3,6 @@ import json
 import os
 import sys
 import time
-import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
@@ -78,16 +77,18 @@ def count_alerts(alerts):
 
 
 def fetch_previous(get, attempts=3):
-    """The last published status, or None if there is none yet (HTTP 404).
+    """The last published status. Raises when it cannot be read or is not valid.
 
-    Raises when it cannot be read.
+    HTTP 404 is an error too: GitHub can return it although the file exists, and
+    starting over would lose the history.
     """
     for attempt in range(1, attempts + 1):
         try:
-            return get(PREVIOUS_URL)
+            previous = get(PREVIOUS_URL)
+            if previous["schema"] != 1 or not isinstance(previous["history"], dict):
+                raise ValueError("not a status file")
+            return previous
         except Exception as exc:
-            if isinstance(exc, urllib.error.HTTPError) and exc.code == 404:
-                return None
             _log("previous", exc)
             if attempt == attempts:
                 raise
@@ -95,7 +96,7 @@ def fetch_previous(get, attempts=3):
 
 
 def merge_history(previous, items, today):
-    old = (previous or {}).get("history") or {}
+    old = previous["history"]
     cutoff = (today - timedelta(days=HISTORY_DAYS)).isoformat()
     day = today.isoformat()
     history = {}

@@ -15,13 +15,14 @@ collect.SLEEP = lambda s: None
 NOW = datetime(2026, 11, 30, 16, 5, tzinfo=timezone.utc)
 WIKI = {"query": {"statistics": {"pages": 5}}}
 ASK = {"head": {}, "boolean": True}
+EMPTY = {"schema": 1, "history": {}}
 
 
 def http_error(code):
     return urllib.error.HTTPError("u", code, "x", None, None)
 
 
-def fake_get(wiki=WIKI, wdqs=ASK, alerts=(), previous=None):
+def fake_get(wiki=WIKI, wdqs=ASK, alerts=(), previous=EMPTY):
     def get(url):
         if "api.php" in url:
             value = wiki
@@ -30,7 +31,7 @@ def fake_get(wiki=WIKI, wdqs=ASK, alerts=(), previous=None):
         elif "alertmanager" in url:
             value = alerts
         else:
-            value = http_error(404) if previous is None else previous
+            value = previous
         if isinstance(value, Exception):
             raise value
         return value
@@ -47,7 +48,7 @@ class CollectTest(unittest.TestCase):
             with open(path) as f:
                 return rc, json.load(f)
 
-    def test_first_run(self):
+    def test_empty_history(self):
         rc, s = self.run_main(alerts=[{"labels": {"severity": "warning"}},
                                       {"labels": {"severity": "none"}}])
         self.assertEqual(rc, 0)
@@ -84,14 +85,17 @@ class CollectTest(unittest.TestCase):
         self.assertEqual((rc, s["alerts"]), (0, None))
 
     def test_history_accumulates_and_expires(self):
-        prev = {"history": {"web.wdqs": {"2026-10-31": [24, 24], "2026-11-01": [24, 24],
-                                         "2026-11-30": [3, 4]}}}
+        prev = {"schema": 1, "history": {
+            "web.wdqs": {"2026-10-31": [24, 24], "2026-11-01": [24, 24],
+                         "2026-11-30": [3, 4]}}}
         _, s = self.run_main(previous=prev, wdqs=OSError())
         self.assertEqual(s["history"]["web.wdqs"],
                          {"2026-11-01": [24, 24], "2026-11-30": [3, 5]})
 
     def test_unreadable_previous_writes_nothing(self):
-        for prev in (http_error(500), OSError(), ["not a status"]):
+        for prev in (http_error(404), http_error(500), OSError(), ["not a status"], {},
+                     None, {"schema": 1}, {"schema": 1, "history": None},
+                     {"schema": 2, "history": {}}):
             with self.subTest(prev=prev):
                 self.assertEqual(self.run_main(previous=prev), (1, None))
 
