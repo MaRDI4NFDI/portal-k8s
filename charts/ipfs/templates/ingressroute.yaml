@@ -12,6 +12,11 @@ spec:
       services:
         - name: {{ .Release.Name }}
           port: gateway
+    - match: Host(`ipfs.{{ .Values.global.baseDomain }}`) && HeaderRegexp(`Upgrade`, `(?i)^websocket$`)
+      kind: Rule
+      services:
+        - name: {{ .Release.Name }}
+          port: swarm-tcp
   tls:
     secretName: {{ .Release.Name }}-tls
 {{- end }}

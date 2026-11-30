@@ -21,6 +21,9 @@ Only settings that differ from the Kubo or Kubernetes defaults are specified:
   traffic from its port 4001 entrypoints to the corresponding Service ports.
   Its UDP entrypoint keeps idle sessions for 60s instead of 3s, longer than
   the 15s between QUIC keepalives.
+- Peers that cannot reach port 4001 can connect over secure WebSocket on 443.
+  Traefik sends WebSocket requests for the gateway host to port 4001,
+  where Kubo also accepts WebSocket, and Kubo announces this address.
 - Traefik connects to Kubo from its pod IP in 10.0.0.0/8, so this range is
   removed from the server profile's `Swarm.AddrFilters`, which also apply to
   incoming connections. As all peers then share Traefik's IP, the
