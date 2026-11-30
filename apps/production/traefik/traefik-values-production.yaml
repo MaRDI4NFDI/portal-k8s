@@ -50,7 +50,10 @@ spec:
         serviceMonitor:
           enabled: true
           interval: 30s
-    #additionalArguments:
+    additionalArguments:
+      # Traefik drops idle UDP sessions after 3s by default; QUIC sends a
+      # keepalive every 15s, so its connections to Kubo would break.
+      - "--entryPoints.ipfs-swarm-udp.udp.timeout=60s"
     #  - "--entrypoints.websecure.http.middlewares=production-crowdsec-bouncer@kubernetescrd"
     logs:
       general:

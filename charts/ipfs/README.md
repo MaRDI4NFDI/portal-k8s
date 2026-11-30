@@ -19,6 +19,13 @@ Only settings that differ from the Kubo or Kubernetes defaults are specified:
   behind Traefik.
 - Traefik sends HTTPS gateway requests to port 8080. It sends IPFS TCP and QUIC
   traffic from its port 4001 entrypoints to the corresponding Service ports.
+  Its UDP entrypoint keeps idle sessions for 60s instead of 3s, longer than
+  the 15s between QUIC keepalives.
+- Traefik connects to Kubo from its pod IP in 10.0.0.0/8, so this range is
+  removed from the server profile's `Swarm.AddrFilters`, which also apply to
+  incoming connections. As all peers then share Traefik's IP, the
+  [resource manager](https://github.com/ipfs/kubo/blob/master/docs/libp2p-resource-management.md)
+  is disabled: it accepts only 8 connections per IP.
 
 The RPC API listens only on the pod's loopback interface and is not included
 directly in the Service, so it has no public route.
