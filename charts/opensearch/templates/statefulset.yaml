@@ -30,9 +30,11 @@ spec:
         - sh
         - -ec
         - |
+          # /sys is read-only here even for privileged containers.
           dev=$(awk '$5 == "/data" { print $3 }' /proc/self/mountinfo)
-          echo {{ .Values.readAheadKB | int }} > /sys/dev/block/$dev/queue/read_ahead_kb
-          echo "$dev read_ahead_kb=$(cat /sys/dev/block/$dev/queue/read_ahead_kb)"
+          mknod /tmp/data-dev b "${dev%:*}" "${dev#*:}"
+          blockdev --setra {{ mul (.Values.readAheadKB | int) 2 }} /tmp/data-dev
+          echo "$dev readahead=$(blockdev --getra /tmp/data-dev) sectors"
         volumeMounts:
         - name: opensearch-data
           mountPath: /data
