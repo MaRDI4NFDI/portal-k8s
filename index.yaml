@@ -1926,6 +1926,16 @@ entries:
   opensearch:
   - apiVersion: v2
     appVersion: 1.0.0
+    created: "2026-12-01T13:24:48.392760514Z"
+    description: A Helm chart for OpenSearch
+    digest: 8156099fb772b7455bde7665b1ab600deeeeb3cddafaaf6b3e23717f9a1f3915
+    name: opensearch
+    type: application
+    urls:
+    - https://github.com/MaRDI4NFDI/portal-k8s/releases/download/opensearch-0.1.2/opensearch-0.1.2.tgz
+    version: 0.1.2
+  - apiVersion: v2
+    appVersion: 1.0.0
     created: "2026-09-23T13:08:31.595018232Z"
     description: A Helm chart for OpenSearch
     digest: 25309d82c28050f2a332da2cf79ba2a69a275a26a5b16b2844a654f74534be22
@@ -4207,4 +4217,4 @@ entries:
     urls:
     - https://github.com/MaRDI4NFDI/portal-k8s/releases/download/wikibase-core-0.1.0/wikibase-core-0.1.0.tgz
     version: 0.1.0
-generated: "2026-12-01T12:32:39.267414799Z"
+generated: "2026-12-01T13:24:48.393249258Z"
