@@ -15,3 +15,4 @@ resources:
     cpu: "500m"
 javaOpts: "-Xms512m -Xmx512m"
 port: 9200
+readAheadKB: 128
