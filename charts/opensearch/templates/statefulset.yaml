@@ -16,6 +16,27 @@ spec:
       securityContext:
         runAsUser: 1000
         fsGroup: 1000
+{{- if .Values.readAheadKB }}
+      # Ceph RBD devices get 8 MiB readahead from krbd, which thrashes the page
+      # cache on random index reads. Elastic recommends 128 KiB:
+      # https://archive.softwareheritage.org/swh:1:cnt:7b4e04da1e64bbd94595d7334f16b38f7156a8c0;origin=https://github.com/elastic/docs-content;visit=swh:1:snp:1e66c563dd55e7dfc348d6e23c8b70fde76cc21c;anchor=swh:1:rev:54d60471c3f28610a3fb644c5c1fb456f866399f;path=/deploy-manage/production-guidance/optimize-performance/search-speed.md;lines=53-71
+      initContainers:
+      - name: set-readahead
+        image: busybox:1.37
+        securityContext:
+          privileged: true
+          runAsUser: 0
+        command:
+        - sh
+        - -ec
+        - |
+          dev=$(awk '$5 == "/data" { print $3 }' /proc/self/mountinfo)
+          echo {{ .Values.readAheadKB | int }} > /sys/dev/block/$dev/queue/read_ahead_kb
+          echo "$dev read_ahead_kb=$(cat /sys/dev/block/$dev/queue/read_ahead_kb)"
+        volumeMounts:
+        - name: opensearch-data
+          mountPath: /data
+{{- end }}
       containers:
       - name: {{ .Release.Name }}
         image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
