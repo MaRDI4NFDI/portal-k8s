@@ -135,7 +135,10 @@ spec:
             # fill the OpenSearch search threads. Anonymous users get the first
             # two pages of 20 results (offset below 40). A limit of 100 or more
             # is refused too, as it reaches the same results without an offset.
+            # An API request can end up in the search pool when its search term
+            # contains "Special:Search", so the API paths are excluded here.
             if (req.backend_hint == search &&
+                req.url !~ "^/w/(api|rest)\.php" &&
                 req.url ~ "[?&](offset=0*([4-9][0-9]|[1-9][0-9]{2,})|limit=0*[1-9][0-9]{2,})") {
                 return (synth(753, "You must be logged in to view this page"));
             }

@@ -159,7 +159,9 @@ for _name, _url in [('block-history', '/w/index.php?action=history&title=Item:Q1
 for _name, _url in [('search-first-page', '/w/index.php?search=a&title=Special%3ASearch'),
                     ('search-second-page', '/w/index.php?offset=20&limit=20&search=a'),
                     ('search-offset-39', '/wiki/Special:Search?search=a&offset=39'),
-                    ('api-deep-offset', '/w/api.php?action=query&list=search&srsearch=a&offset=100&limit=500')]:
+                    ('api-deep-offset', '/w/api.php?action=query&list=search&srsearch=a&offset=100&limit=500'),
+                    ('api-search-term', '/w/api.php?action=opensearch&search=Special:Search&limit=100'),
+                    ('rest-search-term', '/w/rest.php/v1/search/page?q=Special:Search&limit=100')]:
     cases[_name] = scenario(_name, 'rxreq\n    txresp -body "first"\n',
                             url_request('first', _url))
 
