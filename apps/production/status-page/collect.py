@@ -1,6 +1,7 @@
 """Status collector for the MaRDI portal status page (stdlib only)."""
 import base64
 import json
+import math
 import os
 import socket
 import ssl
@@ -23,8 +24,13 @@ ALERTS_URL = ("http://kube-prometheus-kube-prome-alertmanager.kube-prometheus.sv
 PROMETHEUS_URL = "http://kube-prometheus-kube-prome-prometheus.kube-prometheus.svc:9090/api/v1"
 CONNECTIONS_QUERY = ('sum(traefik_open_connections'
                      '{namespace="production",entrypoint="websecure"})')
-CONNECTIONS_HOURS = 48
-CONNECTIONS_STEP = 15 * 60  # seconds; the interval of the CronJob
+# Every sample covers the 15 minutes before it, so that no request is left out.
+LATENCY_QUERY = ('histogram_quantile({quantile}, sum(rate('
+                 'traefik_entrypoint_request_duration_seconds_bucket'
+                 '{{namespace="production",entrypoint="websecure"}}[15m])) by (le))')
+LATENCY_QUANTILES = (0.5, 0.95, 0.99)
+GRAPH_HOURS = 48
+GRAPH_STEP = 15 * 60  # seconds; the interval of the CronJob
 PREFECT_URL = "http://prefect-server.prefect.svc:4200/api"
 PREFECT_POOL = "prod-k8s-pool"  # staging uses the same server with another work pool
 PREFECT_FINAL = ["COMPLETED", "FAILED", "CRASHED", "CANCELLED"]
@@ -149,20 +155,45 @@ def count_alerts(alerts):
     return counts
 
 
-def open_connections(get, now):
-    """Open HTTPS connections now and every 15 minutes before, as [time, number] pairs.
+def samples(get, query, now):
+    """Values of a query now and every 15 minutes before, as (timestamp, value) pairs.
 
     Prometheus keeps the samples, so nothing has to be stored between runs.
     """
     end = int(now.timestamp())
     reply = get(PROMETHEUS_URL + "/query_range?" + urllib.parse.urlencode({
-        "query": CONNECTIONS_QUERY, "step": CONNECTIONS_STEP,
-        "start": end - CONNECTIONS_HOURS * 3600, "end": end}))
+        "query": query, "step": GRAPH_STEP,
+        "start": end - GRAPH_HOURS * 3600, "end": end}))
     result = reply["data"]["result"]
     if not result:
         raise ValueError("no samples")
-    return [[datetime.fromtimestamp(t, timezone.utc).strftime(ISO), int(float(value))]
-            for t, value in result[0]["values"]]
+    return [(t, float(value)) for t, value in result[0]["values"]]
+
+
+def iso_time(timestamp):
+    return datetime.fromtimestamp(timestamp, timezone.utc).strftime(ISO)
+
+
+def open_connections(get, now):
+    """Open HTTPS connections as [time, number] pairs."""
+    return [[iso_time(t), int(value)] for t, value in samples(get, CONNECTIONS_QUERY, now)]
+
+
+def request_latency(get, now):
+    """Request duration in seconds as [time, p50, p95, p99] lists.
+
+    Times without requests (NaN) are left out.
+    """
+    series = [dict(samples(get, LATENCY_QUERY.format(quantile=q), now))
+              for q in LATENCY_QUANTILES]
+    out = []
+    for t in sorted(series[0]):
+        values = [s.get(t, math.nan) for s in series]
+        if all(math.isfinite(v) for v in values):
+            out.append([iso_time(t)] + [round(v, 3) for v in values])
+    if not out:
+        raise ValueError("no samples")
+    return out
 
 
 def prefect_post(path, body):
@@ -317,6 +348,12 @@ def main(output=None, get=get_json, now=None, hello=doip_hello, post=prefect_pos
         connections = None
 
     try:
+        latency = request_latency(get, now)
+    except Exception as exc:
+        _log("prometheus latency", exc)
+        latency = None
+
+    try:
         previous = fetch_previous(get)
         history = merge_history(previous, items, now.date())
     except Exception as exc:
@@ -331,6 +368,7 @@ def main(output=None, get=get_json, now=None, hello=doip_hello, post=prefect_pos
             "generated_at": now.strftime(ISO),
             "alerts": alerts,
             "connections": connections,
+            "latency": latency,
             "items": items,
             "flows": flows,
             "history": history,
