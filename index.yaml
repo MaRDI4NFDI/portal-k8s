@@ -3058,6 +3058,16 @@ entries:
   wikibase:
   - apiVersion: v2
     appVersion: 1.0.0
+    created: "2026-12-01T12:32:39.265377983Z"
+    description: A Helm chart for Mediawiki/Wikibase
+    digest: ebd83543899f9b40fdafc21b7c0cbcc9e479cc88a630c44c0647c6fca406ba72
+    name: wikibase
+    type: application
+    urls:
+    - https://github.com/MaRDI4NFDI/portal-k8s/releases/download/wikibase-0.1.115/wikibase-0.1.115.tgz
+    version: 0.1.115
+  - apiVersion: v2
+    appVersion: 1.0.0
     created: "2026-11-24T09:59:37.012553414Z"
     description: A Helm chart for Mediawiki/Wikibase
     digest: 4a3cc0bc5ba674a1c0aca0ad097dfafa9ad90d7c1d8679401221991ab3d65c2c
@@ -4197,4 +4207,4 @@ entries:
     urls:
     - https://github.com/MaRDI4NFDI/portal-k8s/releases/download/wikibase-core-0.1.0/wikibase-core-0.1.0.tgz
     version: 0.1.0
-generated: "2026-11-30T20:09:22.931740623Z"
+generated: "2026-12-01T12:32:39.267414799Z"
