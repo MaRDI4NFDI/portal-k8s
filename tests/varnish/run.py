@@ -138,7 +138,11 @@ for _name, _url in [('block-history', '/w/index.php?action=history&title=Item:Q1
                     ('block-oldid', '/w/index.php?oldid=123&title=Item%3AQ1'),
                     ('block-diff', '/w/index.php?diff=prev&oldid=123&title=Item%3AQ1'),
                     ('block-direction', '/w/index.php?direction=prev&oldid=123&title=Item%3AQ1'),
-                    ('block-oldid-wiki', '/wiki/Item:Q1?oldid=123')]:
+                    ('block-oldid-wiki', '/wiki/Item:Q1?oldid=123'),
+                    ('block-search-offset', '/w/index.php?offset=40&search=a&title=Special%3ASearch'),
+                    ('block-search-offset-last', '/w/index.php?search=a&offset=100'),
+                    ('block-search-offset-zeros', '/w/index.php?search=a&offset=0040'),
+                    ('block-search-limit', '/wiki/Special:Search?search=a&limit=500')]:
     # Pages already blocked for anonymous users must stay unreachable: the new
     # cacheability rule below must never let one through to the backend.
     # No "server s1 -wait" here: the backend is deliberately never contacted, so
@@ -148,6 +152,22 @@ for _name, _url in [('block-history', '/w/index.php?action=history&title=Item:Q1
                     + 'varnish v1 -vcl {\n' + vcl + '\n} -start\n'
                     + 'client c1 {\n    txreq -url "%s"\n    rxresp\n'
                       '    expect resp.status == 403\n} -run\n' % _url)
+
+
+# The first two result pages stay open to anonymous users, and the deep-page
+# rule must not touch the API.
+for _name, _url in [('search-first-page', '/w/index.php?search=a&title=Special%3ASearch'),
+                    ('search-second-page', '/w/index.php?offset=20&limit=20&search=a'),
+                    ('search-offset-39', '/wiki/Special:Search?search=a&offset=39'),
+                    ('api-deep-offset', '/w/api.php?action=query&list=search&srsearch=a&offset=100&limit=500')]:
+    cases[_name] = scenario(_name, 'rxreq\n    txresp -body "first"\n',
+                            url_request('first', _url))
+
+cases['search-deep-logged-in'] = scenario(
+    'search-deep-logged-in', 'rxreq\n    txresp -body "first"\n',
+    'client c1 {\n    txreq -url "/w/index.php?search=a&offset=100" '
+    '-hdr "Cookie: my_wikiUserID=123"\n    rxresp\n'
+    '    expect resp.status == 200\n} -run\n')
 
 
 # The VCL tests above exercise cache behaviour, but nothing checked how varnishd
