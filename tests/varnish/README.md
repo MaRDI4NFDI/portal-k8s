@@ -11,5 +11,7 @@ backend address and port with the varnishtest server. It verifies:
   and Varnish's default ten-second grace have expired, and refresh after recovery.
 - Private, no-store, no-cache, and Set-Cookie responses are not reused.
 - Authorization headers, MediaWiki login cookies, and POST requests bypass caching.
+- Expensive pages, including deep search result pages, are refused for anonymous
+  users.
 
 The tests run entirely inside a disposable container; they do not contact the portal.
