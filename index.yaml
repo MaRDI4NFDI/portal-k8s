@@ -1275,6 +1275,15 @@ entries:
   mariadb:
   - apiVersion: v2
     appVersion: 10.11.3
+    created: "2026-12-04T15:44:10.143941117Z"
+    description: A Helm chart for MariaDB deployment using mariadb-operator
+    digest: 68de85270f0a8704bcdf2cca8c20f0eb09bb558fc8cea742bde4a33aea5ce245
+    name: mariadb
+    urls:
+    - https://github.com/MaRDI4NFDI/portal-k8s/releases/download/mariadb-0.1.52/mariadb-0.1.52.tgz
+    version: 0.1.52
+  - apiVersion: v2
+    appVersion: 10.11.3
     created: "2026-11-22T12:54:44.360067724Z"
     description: A Helm chart for MariaDB deployment using mariadb-operator
     digest: f93a9f03118c36f1e216d70501553a07d5a9c3d42d35d3ac18b8df870b9201d4
@@ -4227,4 +4236,4 @@ entries:
     urls:
     - https://github.com/MaRDI4NFDI/portal-k8s/releases/download/wikibase-core-0.1.0/wikibase-core-0.1.0.tgz
     version: 0.1.0
-generated: "2026-12-01T13:36:37.077181094Z"
+generated: "2026-12-04T15:44:10.14465221Z"
