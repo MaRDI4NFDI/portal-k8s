@@ -9,7 +9,7 @@ spec:
     disableWait: true
   chart:
     spec:
-      version: "0.1.51"
+      version: "0.1.52"
   values:
     bootstrapFrom:
       s3:
@@ -58,7 +58,7 @@ spec:
       endpoint: "dasi03.zib.de:9000"
       region: "zib-1"
       schedule: "0 0 * * *"
-      storage: 600Gi
+      storage: 800Gi
       resources:
         requests:
           cpu: 1000m
@@ -73,6 +73,7 @@ spec:
       endpoint: "dasi03.zib.de:9000"
       region: "zib-1"
       schedule: "0 2 * * *"
+      stagingStorageClassName: csi-rbd-sc-ssd
       timeout: "30h"
     resources:
       requests:
