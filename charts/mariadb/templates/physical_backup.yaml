@@ -21,6 +21,9 @@
         enabled: true
   stagingStorage:
     persistentVolumeClaim:
+      {{- with .root.Values.physicalbackup.stagingStorageClassName }}
+      storageClassName: {{ . }}
+      {{- end }}
       resources:
         requests:
           storage: {{ .root.Values.backup.storage }}

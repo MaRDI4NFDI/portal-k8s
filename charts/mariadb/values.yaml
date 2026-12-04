@@ -58,6 +58,7 @@ physicalbackup:
   region: "us-east-1"
   schedule: "0 4 * * *"
   immediate: false
+  stagingStorageClassName: ""
 
 resources:
   requests:
