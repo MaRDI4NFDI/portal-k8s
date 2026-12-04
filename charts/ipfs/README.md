@@ -29,6 +29,11 @@ Only settings that differ from the Kubo or Kubernetes defaults are specified:
   incoming connections. As all peers then share Traefik's IP, the
   [resource manager](https://github.com/ipfs/kubo/blob/master/docs/libp2p-resource-management.md)
   is disabled: it accepts only 8 connections per IP.
+- Without the resource manager, Kubo's
+  [connection manager](https://github.com/ipfs/kubo/blob/master/docs/config.md#swarmconnmgr)
+  keeps its limits from before it: 600 to 900 connections instead of 32 to 96.
+  With the lower limits, the node had more than 96 peers and closed new
+  connections from outside peers after the 20s grace period.
 
 The RPC API listens only on the pod's loopback interface and is not included
 directly in the Service, so it has no public route.
@@ -156,8 +161,7 @@ Set `dlockss.enabled` to run [D-LOCKSS](https://github.com/gipplab/D-LOCKSS) in 
 
 `dlockss.nodeName` is the name shown in the monitor. Copy files to ingest into `/data/ingest` in the `dlockss` container.
 
-Kubo keeps connections to the nodes in `dlockss.trustedPeers` through [`Peering.Peers`](https://github.com/ipfs/kubo/blob/master/docs/config.md#peeringpeers). Other nodes cannot dial this node from outside the cluster, but they can copy its files over a connection it opened.
-
+Kubo keeps connections to the nodes in `dlockss.trustedPeers` through [`Peering.Peers`](https://github.com/ipfs/kubo/blob/master/docs/config.md#peeringpeers).
 ### Signed uploads
 
 With `public: true` and `dlockss.publicUpload: true`, Traefik routes
