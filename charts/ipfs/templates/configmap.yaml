@@ -31,10 +31,14 @@ data:
     # All peers arrive from Traefik's IP, and the resource manager accepts only
     # 8 connections per IP. Kubo has no setting for that limit.
     ipfs config --json Swarm.ResourceMgr.Enabled false
+    # Kubo's default limit of 96 connections, sized for the resource manager,
+    # closes new connections from outside peers after the 20s grace period.
+    # These are Kubo's limits from before the resource manager.
+    ipfs config --json Swarm.ConnMgr.LowWater 600
+    ipfs config --json Swarm.ConnMgr.HighWater 900
     {{- end }}
     {{- if and .Values.dlockss.enabled .Values.dlockss.trustedPeers }}
-    # Keep connections to the trusted D-LOCKSS nodes. Other nodes cannot dial
-    # this node, but they can copy its files over a connection it opened.
+    # Keep connections to the trusted D-LOCKSS nodes.
     self=$(ipfs config Identity.PeerID)
     peers=""
     for id in {{ join " " .Values.dlockss.trustedPeers }}; do
