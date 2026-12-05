@@ -760,6 +760,15 @@ entries:
     version: 0.1.0
   ipfs:
   - apiVersion: v2
+    created: "2026-12-05T08:49:04.888439423Z"
+    description: Kubo IPFS node
+    digest: 30c03654e4ca1ac9da323a794e540f2a24ad2a2b2692c2a67c3c2bedb11eb6f0
+    name: ipfs
+    type: application
+    urls:
+    - https://github.com/MaRDI4NFDI/portal-k8s/releases/download/ipfs-0.2.11/ipfs-0.2.11.tgz
+    version: 0.2.11
+  - apiVersion: v2
     created: "2026-11-30T20:09:22.931054833Z"
     description: Kubo IPFS node
     digest: 017b3698a8b5e38bda0bda61068bca5be801593b1a97b09fc7b4f9811832a51a
@@ -4236,4 +4245,4 @@ entries:
     urls:
     - https://github.com/MaRDI4NFDI/portal-k8s/releases/download/wikibase-core-0.1.0/wikibase-core-0.1.0.tgz
     version: 0.1.0
-generated: "2026-12-04T15:44:10.14465221Z"
+generated: "2026-12-05T08:49:04.8889625Z"
