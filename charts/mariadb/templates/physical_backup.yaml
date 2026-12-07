@@ -1,6 +1,9 @@
 {{- define "mariadb.physicalBackupSpec" }}
   maxRetention: 120h
-  compression: gzip
+  compression: {{ .root.Values.physicalbackup.compression | default "gzip" }}
+  {{- with .root.Values.physicalbackup.compressionThreads }}
+  compressionThreads: {{ . }}
+  {{- end }}
   timeout: {{ .root.Values.physicalbackup.timeout | default "30h" }}
   {{- if .root.Values.replication.enabled }}
   target: PreferReplica
