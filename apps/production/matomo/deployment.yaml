@@ -16,7 +16,7 @@ spec:
     spec:
       containers:
         - name: matomo
-          image: matomo:latest@sha256:3d80c5998fa1a042fd429add9e131eb6f2cc0ef81ae386ca6d545b05b2ab0905
+          image: matomo:latest@sha256:c910520f0006f49d7e7679dfcd22f9e593b237c0a3761a7a6dbb20ed6b710e3b
           ports:
             - containerPort: 80
           env:
