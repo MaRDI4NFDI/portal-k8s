@@ -59,6 +59,7 @@ physicalbackup:
   schedule: "0 4 * * *"
   immediate: false
   stagingStorageClassName: ""
+  compression: gzip
 
 resources:
   requests:
