@@ -13,5 +13,7 @@ backend address and port with the varnishtest server. It verifies:
 - Authorization headers, MediaWiki login cookies, and POST requests bypass caching.
 - Expensive pages, including deep search result pages, are refused for anonymous
   users.
+- A MediaWiki PURGE sent with the internal host removes the page cached under the
+  public host.
 
 The tests run entirely inside a disposable container; they do not contact the portal.

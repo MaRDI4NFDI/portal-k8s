@@ -165,6 +165,20 @@ for _name, _url in [('search-first-page', '/w/index.php?search=a&title=Special%3
     cases[_name] = scenario(_name, 'rxreq\n    txresp -body "first"\n',
                             url_request('first', _url))
 
+# MediaWiki purges $wgInternalServer URLs, so a PURGE arrives with the internal
+# host (Host: wikibase), while readers' pages are cached under the public host.
+# The purge must still remove the cached page.
+_get = ('client c1 {\n    txreq -url "/wiki/Item:Q1" -hdr "Host: example.test"\n'
+        '    rxresp\n    expect resp.body == "%s"\n} -run\n')
+cases['purge-internal-host'] = scenario(
+    'purge-internal-host',
+    'rxreq\n    txresp -hdr "Cache-Control: public, max-age=60" -body "old"\n'
+    'rxreq\n    txresp -hdr "Cache-Control: public, max-age=60" -body "new"\n',
+    _get % 'old' + _get % 'old'
+    + 'client c1 {\n    txreq -req PURGE -url "/wiki/Item:Q1" -hdr "Host: wikibase"\n'
+      '    rxresp\n    expect resp.status == 200\n} -run\n'
+    + _get % 'new')
+
 cases['search-deep-logged-in'] = scenario(
     'search-deep-logged-in', 'rxreq\n    txresp -body "first"\n',
     'client c1 {\n    txreq -url "/w/index.php?search=a&offset=100" '
