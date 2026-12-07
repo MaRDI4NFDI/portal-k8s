@@ -313,7 +313,7 @@ data:
           "id": 8,
           "title": "PHP-FPM layer",
           "type": "row",
-          "gridPos": { "x": 0, "y": 44, "w": 24, "h": 1 },
+          "gridPos": { "x": 0, "y": 51, "w": 24, "h": 1 },
           "collapsed": false,
           "panels": []
         },
@@ -322,7 +322,7 @@ data:
           "title": "MediaWiki CPU",
           "description": "CPU use is useful context but does not determine whether the PHP-FPM pool is full; workers waiting on dependencies can consume a slot without consuming CPU.",
           "type": "timeseries",
-          "gridPos": { "x": 0, "y": 45, "w": 8, "h": 7 },
+          "gridPos": { "x": 0, "y": 52, "w": 8, "h": 7 },
           "fieldConfig": { "defaults": { "unit": "cores", "min": 0 } },
           "targets": [{
             "refId": "A",
@@ -334,7 +334,7 @@ data:
           "id": 10,
           "title": "MediaWiki memory limit usage",
           "type": "timeseries",
-          "gridPos": { "x": 8, "y": 45, "w": 8, "h": 7 },
+          "gridPos": { "x": 8, "y": 52, "w": 8, "h": 7 },
           "fieldConfig": { "defaults": { "unit": "percentunit", "min": 0, "max": 1 } },
           "targets": [{
             "refId": "A",
@@ -347,7 +347,7 @@ data:
           "title": "Wikibase container restarts",
           "description": "Unexpected restarts by container. PHP-FPM and Apache should remain at zero when the admission limit is reached.",
           "type": "timeseries",
-          "gridPos": { "x": 16, "y": 45, "w": 8, "h": 7 },
+          "gridPos": { "x": 16, "y": 52, "w": 8, "h": 7 },
           "fieldConfig": { "defaults": { "unit": "none", "min": 0 } },
           "targets": [{
             "refId": "A",
@@ -360,7 +360,7 @@ data:
           "title": "Apache worker utilization",
           "description": "Aggregate busy Apache workers divided by all configured slots. Apache keeps one additional worker per pod beyond PHP-FPM capacity for monitoring and health checks, so PHP-FPM can be full slightly before this reaches 100%.",
           "type": "timeseries",
-          "gridPos": { "x": 0, "y": 52, "w": 8, "h": 7 },
+          "gridPos": { "x": 0, "y": 59, "w": 8, "h": 7 },
           "fieldConfig": {
             "defaults": {
               "unit": "percentunit",
@@ -387,7 +387,7 @@ data:
           "title": "Busy Apache workers",
           "description": "Aggregate busy workers. Busy and idle workers add up to the configured worker capacity, so the idle series is omitted.",
           "type": "timeseries",
-          "gridPos": { "x": 8, "y": 52, "w": 8, "h": 7 },
+          "gridPos": { "x": 8, "y": 59, "w": 8, "h": 7 },
           "fieldConfig": { "defaults": { "unit": "none", "min": 0 } },
           "targets": [{
             "refId": "A",
@@ -400,7 +400,7 @@ data:
           "title": "All Apache metrics targets available",
           "description": "1 only when every Apache exporter target is being scraped successfully.",
           "type": "stat",
-          "gridPos": { "x": 16, "y": 52, "w": 8, "h": 7 },
+          "gridPos": { "x": 16, "y": 59, "w": 8, "h": 7 },
           "fieldConfig": {
             "defaults": {
               "unit": "none",
@@ -492,8 +492,61 @@ data:
             "expr": "sum by (backend) (varnish_backend_conn{namespace=\"production\",backend=~\"anon|default|search\"}) / on (backend) mardi_varnish_backend_max_connections{namespace=\"production\"}",
             "legendFormat": "{{backend}}"
           }]
+        },
+        {
+          "id": 28,
+          "title": "Varnish cache hit ratio",
+          "description": "Hits divided by hits plus misses over the past hour. Blocked and passed requests are no cache lookups and do not count.",
+          "type": "timeseries",
+          "gridPos": { "x": 0, "y": 44, "w": 8, "h": 7 },
+          "fieldConfig": { "defaults": { "unit": "percentunit", "min": 0, "max": 1 } },
+          "targets": [{
+            "refId": "A",
+            "expr": "sum(increase(varnish_main_cache_hit{namespace=\"production\"}[1h])) / (sum(increase(varnish_main_cache_hit{namespace=\"production\"}[1h])) + sum(increase(varnish_main_cache_miss{namespace=\"production\"}[1h])))",
+            "legendFormat": "hit ratio"
+          }]
+        },
+        {
+          "id": 29,
+          "title": "Varnish object removals",
+          "description": "Objects removed from the cache per second. Evicted: the store was full, so the least recently used object made room for a new one, although its lifetime had not ended. Expired: the object's lifetime ended, which is its TTL plus grace (24 h for 200 responses). Many evictions mean the store is too small for the traffic.",
+          "type": "timeseries",
+          "gridPos": { "x": 8, "y": 44, "w": 8, "h": 7 },
+          "fieldConfig": { "defaults": { "unit": "ops", "min": 0 } },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "sum(rate(varnish_main_n_lru_nuked{namespace=\"production\"}[$__rate_interval]))",
+              "legendFormat": "evicted"
+            },
+            {
+              "refId": "B",
+              "expr": "sum(rate(varnish_main_n_expired{namespace=\"production\"}[$__rate_interval]))",
+              "legendFormat": "expired"
+            }
+          ]
+        },
+        {
+          "id": 30,
+          "title": "Varnish store",
+          "description": "Bytes in the main object store (-s malloc) against its size. The container needs memory beyond this for object bookkeeping and threads.",
+          "type": "timeseries",
+          "gridPos": { "x": 16, "y": 44, "w": 8, "h": 7 },
+          "fieldConfig": { "defaults": { "unit": "bytes", "min": 0 } },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "sum(varnish_sma_g_bytes{namespace=\"production\",type=\"s0\"})",
+              "legendFormat": "used"
+            },
+            {
+              "refId": "B",
+              "expr": "sum(varnish_sma_g_bytes{namespace=\"production\",type=\"s0\"}) + sum(varnish_sma_g_space{namespace=\"production\",type=\"s0\"})",
+              "legendFormat": "size"
+            }
+          ]
         }
       ],
       "schemaVersion": 39,
-      "version": 6
+      "version": 7
     }

@@ -90,6 +90,7 @@ spec:
                 if (!client.ip ~ purge) {
                     return (synth(405, "Not allowed."));
                 } else {
+                    set req.http.host = "{{ .Values.global.baseDomain }}";
                     return (purge);
                 }
             }
