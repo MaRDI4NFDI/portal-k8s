@@ -6,7 +6,7 @@ metadata:
 spec:
   chart:
     spec:
-      version: "0.1.52"
+      version: "0.1.53"
   values:
     bootstrapFrom:
       s3:
@@ -49,6 +49,8 @@ spec:
       endpoint: "dasi03.zib.de:9000"
       region: "zib-1"
       schedule: "0 5 * * *"
+      compression: zstd
+      compressionThreads: 1
     resources:
       requests:
         cpu: 500m
