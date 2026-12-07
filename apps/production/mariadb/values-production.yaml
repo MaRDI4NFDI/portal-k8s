@@ -9,7 +9,7 @@ spec:
     disableWait: true
   chart:
     spec:
-      version: "0.1.52"
+      version: "0.1.53"
   values:
     bootstrapFrom:
       s3:
@@ -74,6 +74,8 @@ spec:
       region: "zib-1"
       schedule: "0 2 * * *"
       stagingStorageClassName: csi-rbd-sc-ssd
+      compression: zstd
+      compressionThreads: 4
       timeout: "30h"
     resources:
       requests:
