@@ -85,17 +85,20 @@ spec:
       # the container used about 4.0 GiB, roughly the store size again. The
       # previous 4Gi limit left no room, and Varnish was OOM-killed during the
       # 2026-09-16 bot storm, dropping the whole cache mid-incident.
-      # Budget: 2g store + ~2 GiB overhead + 256m Transient, within 6Gi.
-      # Raise the memory limit by about twice the increase before raising this.
-      cacheSize: "2g"
+      # On 2026-12-07 the full 2g store (163k objects) used 5.3 GiB, and
+      # 11.6M objects were evicted before expiry in six days. The store is
+      # doubled to test whether that raises the hit ratio; revert if not.
+      # Budget: 4g store + ~6 GiB overhead (twice today's) + 256m Transient.
+      # Raise the memory limit by about three times the increase before raising this.
+      cacheSize: "4g"
       transientSize: "256m"
       resources:
         requests:
           cpu: 250m
-          memory: 4Gi
+          memory: 8Gi
         limits:
           cpu: 2000m
-          memory: 6Gi
+          memory: 12Gi
     blockHeaders:
       enabled: true
     fail2ban:
