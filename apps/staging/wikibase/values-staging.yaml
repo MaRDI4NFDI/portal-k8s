@@ -10,7 +10,7 @@ spec:
     mediawiki:
       image:
         repository: ghcr.io/mardi4nfdi/wikibase
-        tag: sha-94229f3
+        tag: sha-154b5c1
       replicas: 1
       deployment_env: staging
       db_server: staging-mariadb-primary:3306
