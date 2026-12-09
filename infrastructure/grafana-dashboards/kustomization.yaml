@@ -3,6 +3,7 @@ kind: Kustomization
 
 resources:
   - backpressure-dashboard.yaml
+  - bots-dashboard.yaml
   - kafka-mardi-dashboard.yaml
   - mariadb-replication-dashboard.yaml
   - qlever-dashboard.yaml
