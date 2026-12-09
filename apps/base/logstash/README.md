@@ -87,8 +87,10 @@ leaves that image alone.
 
 When Logstash starts, it creates or updates the ISM policy
 `logstash-retention`, which deletes an index `RETENTION_DAYS` (set in
-`release.yaml`, 90) days after its creation. A changed value applies
-to indices created afterwards.
+`release.yaml`, 3) days after its creation. A changed value applies
+to indices created afterwards. MediaWiki sent about 6 GB of warnings
+a day in November 2026; 3 days of that need a volume of about 30 GiB
+(see Disk space).
 
 ## Disk space
 
@@ -99,17 +101,27 @@ curl -s 'localhost:9200/_cat/allocation?v'
 ```
 
 When the disk is 95 % full, OpenSearch makes the indices read-only and
-new records are lost. It lifts that by itself once usage drops below
-90 %, after the retention policy deletes old indices or the volume grows.
+new records are lost: Logstash retries the rejected batch and takes
+nothing else meanwhile. OpenSearch lifts the block by itself once usage
+drops below 90 %, after the retention policy deletes old indices or
+the volume grows.
 
-To grow the volume, patch the claim; Ceph RBD supports online expansion:
+To change the volume size, set `storage.size` in
+`apps/production/logging-opensearch/values-production.yaml`. A
+StatefulSet's claim template cannot change, so before the change is
+merged, delete the StatefulSet and its claim; this deletes the logs:
 
 ```bash
-kubectl --context mardi -n production patch pvc opensearch-data-logging-opensearch-0 -p '{"spec":{"resources":{"requests":{"storage":"20Gi"}}}}'
+kubectl --context mardi -n production delete sts logging-opensearch
 ```
 
-Leave `storage.size` in the values as it is. A StatefulSet's claim
-template cannot change, so a new value would make the Helm upgrade fail.
+```bash
+kubectl --context mardi -n production delete pvc opensearch-data-logging-opensearch-0
+```
+
+The merge makes Helm create both again. Then restart Logstash
+(`kubectl --context mardi -n production rollout restart deploy/logstash`),
+so it sets the retention policy and the dashboards in the new cluster.
 
 ## Troubleshooting
 
