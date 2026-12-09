@@ -1,0 +1,162 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: bots-dashboard
+  namespace: kube-prometheus
+  labels:
+    grafana_dashboard: "1"
+data:
+  bots-dashboard.json: |
+    {
+      "title": "MaRDI Bots",
+      "uid": "mardi-bots",
+      "tags": [
+        "mardi",
+        "bots",
+        "traefik",
+        "openai"
+      ],
+      "timezone": "browser",
+      "refresh": "30s",
+      "time": {
+        "from": "now-3h",
+        "to": "now"
+      },
+      "panels": [
+        {
+          "id": 1,
+          "title": "Scope and verification",
+          "type": "text",
+          "gridPos": {
+            "x": 0,
+            "y": 0,
+            "w": 24,
+            "h": 4
+          },
+          "options": {
+            "mode": "markdown",
+            "content": "### Verified bots \u2014 MaRDI Bots\nOne production Wikibase IngressRoute per bot matches **both** its user agent and an address from its operator's published list. Requests with the user agent from other addresses are not counted here. A zero series means no such traffic. These metrics do not prove a request was allowed by Fail2ban."
+          }
+        },
+        {
+          "id": 2,
+          "title": "Verified bot requests per second",
+          "type": "timeseries",
+          "gridPos": {
+            "x": 0,
+            "y": 4,
+            "w": 12,
+            "h": 8
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "reqps",
+              "min": 0
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "sum by (bot) (label_replace(rate(traefik_router_requests_total{job=\"traefik\",router=~\"production-wikibase(-.+)?-verified-agents-.+@kubernetescrd\"}[$__rate_interval]), \"bot\", \"$1\", \"router\", \".*-verified-agents-(.+)-[0-9a-f]+@kubernetescrd\"))",
+              "legendFormat": "{{bot}}"
+            }
+          ]
+        },
+        {
+          "id": 3,
+          "title": "Verified bot HTTP status",
+          "type": "timeseries",
+          "gridPos": {
+            "x": 12,
+            "y": 4,
+            "w": 12,
+            "h": 8
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "reqps",
+              "min": 0
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "sum by (bot, code) (label_replace(rate(traefik_router_requests_total{job=\"traefik\",router=~\"production-wikibase(-.+)?-verified-agents-.+@kubernetescrd\"}[$__rate_interval]), \"bot\", \"$1\", \"router\", \".*-verified-agents-(.+)-[0-9a-f]+@kubernetescrd\"))",
+              "legendFormat": "{{bot}} {{code}}"
+            }
+          ]
+        },
+        {
+          "id": 4,
+          "title": "Verified bot 403 / 429 / 503",
+          "type": "timeseries",
+          "gridPos": {
+            "x": 0,
+            "y": 12,
+            "w": 12,
+            "h": 8
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "reqps",
+              "min": 0
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "sum by (bot, code) (label_replace(rate(traefik_router_requests_total{job=\"traefik\",router=~\"production-wikibase(-.+)?-verified-agents-.+@kubernetescrd\",code=~\"403|429|503\"}[$__rate_interval]), \"bot\", \"$1\", \"router\", \".*-verified-agents-(.+)-[0-9a-f]+@kubernetescrd\"))",
+              "legendFormat": "{{bot}} {{code}}"
+            }
+          ]
+        },
+        {
+          "id": 5,
+          "title": "Verified bot p95 latency",
+          "type": "timeseries",
+          "gridPos": {
+            "x": 12,
+            "y": 12,
+            "w": 12,
+            "h": 8
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "s",
+              "min": 0
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "histogram_quantile(0.95, sum by (bot, le) (label_replace(rate(traefik_router_request_duration_seconds_bucket{job=\"traefik\",router=~\"production-wikibase(-.+)?-verified-agents-.+@kubernetescrd\"}[$__rate_interval]), \"bot\", \"$1\", \"router\", \".*-verified-agents-(.+)-[0-9a-f]+@kubernetescrd\")))",
+              "legendFormat": "{{bot}} p95"
+            }
+          ]
+        },
+        {
+          "id": 6,
+          "title": "All Wikibase requests per second",
+          "type": "timeseries",
+          "gridPos": {
+            "x": 0,
+            "y": 20,
+            "w": 24,
+            "h": 7
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "reqps",
+              "min": 0
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "sum(rate(traefik_router_requests_total{job=\"traefik\",router=~\"production-wikibase-.*@kubernetescrd\"}[$__rate_interval]))",
+              "legendFormat": "All routes"
+            }
+          ]
+        }
+      ]
+    }

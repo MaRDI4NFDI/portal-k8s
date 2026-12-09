@@ -1,0 +1,46 @@
+{{- if .Values.ingress.enabled }}
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: {{ .Release.Name }}-llms-rewrite
+  namespace: {{ .Release.Namespace }}
+spec:
+  replacePath:
+    path: /w/rest.php/math/v0/llms.txt
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: {{ .Release.Name }}-llms
+  namespace: {{ .Release.Namespace }}
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - match: {{ printf "(%s) && Path(`/llms.txt`)" (include "wikibase.hostRule" (.Values.ingress.routeHosts | default (list .Values.global.baseDomain))) | quote }}
+      kind: Rule
+      priority: 200
+      middlewares:
+        {{- if .Values.fail2ban.enabled }}
+        - name: {{ .Release.Name }}-fail2ban
+          namespace: {{ .Release.Namespace }}
+        {{- end }}
+        {{- if .Values.blockHeaders.enabled }}
+        - name: {{ .Release.Name }}-block-fake-agents
+          namespace: {{ .Release.Namespace }}
+        {{- end }}
+        - name: {{ .Release.Name }}-llms-rewrite
+          namespace: {{ .Release.Namespace }}
+      services:
+        {{- if .Values.varnish.enabled }}
+        - name: {{ .Values.varnish.fullnameOverride }}
+          namespace: {{ .Release.Namespace }}
+          port: 80
+        {{- else }}
+        - name: {{ .Release.Name }}
+          namespace: {{ .Release.Namespace }}
+          port: {{ .Values.apache.port }}
+        {{- end }}
+  tls:
+    secretName: {{ .Release.Name }}-tls
+{{- end }}
