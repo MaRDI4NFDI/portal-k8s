@@ -8,5 +8,5 @@ spec:
       version: 0.2.0
   values:
     image:
-      repository: ghcr.io/kgi4nfdi/kgi-interop-monitor
-      tag: "latest@sha256:56ca16ad767093e52b9543651630d0eae95747d5d6f2fe3dea781fc0f67eb210"
+      repository: ghcr.io/kgi4nfdi/kgi-monitor
+      tag: "latest@sha256:592174ad767025c74c97a5c00309895d492815375b555abc3378b59ebb6f4daf"
