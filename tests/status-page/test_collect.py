@@ -21,6 +21,7 @@ HELLO = {"operation": "hello", "status": "ok"}
 FDO = {"@id": "https://portal.mardi4nfdi.de/entity/Q1"}
 PROM = {"data": {"result": [{"values": [[1796051100, "900"], [1796054700, "1615"]]}]}}
 LATENCY = {"0.5": "0.0591", "0.95": "0.91649", "0.99": "10"}
+AVERAGE = {"data": {"result": [{"value": [1796054700, "1234.56"]}]}}
 READY = {"data": {"result": [{"value": [1796054700, "1"]}]}}
 NOT_READY = {"data": {"result": [{"value": [1796054700, "0"]}]}}
 EMPTY = {"schema": 1, "history": {}}
@@ -32,7 +33,7 @@ def http_error(code):
 
 def fake_get(wiki=WIKI, search=SEARCH, wdqs=ASK, qlever=ASK, doip=HELLO, fdo=FDO,
              alerts=(), prom=PROM, previous=EMPTY,
-             health=True, worker=READY, database=READY, latency=LATENCY):
+             health=True, worker=READY, database=READY, latency=LATENCY, average=AVERAGE):
     def get(url):
         if "wbsearchentities" in url:
             value = search
@@ -58,6 +59,8 @@ def fake_get(wiki=WIKI, search=SEARCH, wdqs=ASK, qlever=ASK, doip=HELLO, fdo=FDO
                 query = urllib.parse.parse_qs(urllib.parse.urlsplit(url).query)["query"][0]
                 quantile = query.split("(")[1].split(",")[0]
                 value = {"data": {"result": [{"values": [[1796054700, value[quantile]]]}]}}
+        elif "avg_over_time" in url:
+            value = average
         elif "query_range" in url:
             value = prom
         elif "alertmanager" in url:
@@ -190,6 +193,25 @@ class CollectTest(unittest.TestCase):
         q = urllib.parse.parse_qs(urllib.parse.urlsplit(urls[0]).query)
         self.assertEqual(int(q["end"][0]) - int(q["start"][0]), 48 * 3600)
         self.assertEqual((int(q["end"][0]), q["step"]), (int(NOW.timestamp()), ["900"]))
+
+    def test_connections_average_of_7_days(self):
+        _, s = self.run_main()
+        self.assertEqual(s["connections_avg_7d"], 1235)
+
+    def test_connections_average_unavailable(self):
+        for bad in (OSError(), {}, {"data": {"result": []}},
+                    {"data": {"result": [{"value": [1796054700, "NaN"]}]}}):
+            with self.subTest(bad=bad):
+                rc, s = self.run_main(average=bad)
+                self.assertEqual((rc, s["connections_avg_7d"]), (0, None))
+                self.assertIsNotNone(s["connections"])
+
+    def test_connections_average_query(self):
+        urls = []
+        collect.average_connections(lambda u: urls.append(u) or AVERAGE, NOW)
+        q = urllib.parse.parse_qs(urllib.parse.urlsplit(urls[0]).query)
+        self.assertIn("[7d:15m]", q["query"][0])
+        self.assertEqual(q["time"], [str(int(NOW.timestamp()))])
 
     def test_latency(self):
         _, s = self.run_main()

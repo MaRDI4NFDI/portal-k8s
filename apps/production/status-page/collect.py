@@ -24,6 +24,8 @@ ALERTS_URL = ("http://kube-prometheus-kube-prome-alertmanager.kube-prometheus.sv
 PROMETHEUS_URL = "http://kube-prometheus-kube-prome-prometheus.kube-prometheus.svc:9090/api/v1"
 CONNECTIONS_QUERY = ('sum(traefik_open_connections'
                      '{namespace="production",entrypoint="websecure"})')
+# Average of the same 15-minute samples over the last 7 days.
+CONNECTIONS_AVERAGE_QUERY = f"avg_over_time({CONNECTIONS_QUERY}[7d:15m])"
 # Every sample covers the 15 minutes before it, so that no request is left out.
 LATENCY_QUERY = ('histogram_quantile({quantile}, sum(rate('
                  'traefik_entrypoint_request_duration_seconds_bucket'
@@ -177,6 +179,16 @@ def iso_time(timestamp):
 def open_connections(get, now):
     """Open HTTPS connections as [time, number] pairs."""
     return [[iso_time(t), int(value)] for t, value in samples(get, CONNECTIONS_QUERY, now)]
+
+
+def average_connections(get, now):
+    """Average number of open HTTPS connections over the last 7 days, rounded."""
+    reply = get(PROMETHEUS_URL + "/query?" + urllib.parse.urlencode({
+        "query": CONNECTIONS_AVERAGE_QUERY, "time": int(now.timestamp())}))
+    value = float(reply["data"]["result"][0]["value"][1])
+    if not math.isfinite(value):
+        raise ValueError("no samples")
+    return round(value)
 
 
 def request_latency(get, now):
@@ -348,6 +360,12 @@ def main(output=None, get=get_json, now=None, hello=doip_hello, post=prefect_pos
         connections = None
 
     try:
+        connections_avg_7d = average_connections(get, now)
+    except Exception as exc:
+        _log("prometheus connections average", exc)
+        connections_avg_7d = None
+
+    try:
         latency = request_latency(get, now)
     except Exception as exc:
         _log("prometheus latency", exc)
@@ -368,6 +386,7 @@ def main(output=None, get=get_json, now=None, hello=doip_hello, post=prefect_pos
             "generated_at": now.strftime(ISO),
             "alerts": alerts,
             "connections": connections,
+            "connections_avg_7d": connections_avg_7d,
             "latency": latency,
             "items": items,
             "flows": flows,
