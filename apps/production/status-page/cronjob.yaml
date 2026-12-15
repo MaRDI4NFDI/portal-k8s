@@ -23,7 +23,7 @@ spec:
             fsGroup: 65534
           initContainers:
             - name: collect
-              image: python:3.15.2-alpine@sha256:0f9552bb28711333da16915ec146f5e6bb44a7fdac9ced15dc17c2e0206346dd
+              image: python:3.15.3-alpine@sha256:f45f653bdb4fe612ace86462b88f185fbcd54d2a000bff80be87fc09e1605732
               command: ["python3", "/scripts/collect.py"]
               env:
                 - name: PYTHONDONTWRITEBYTECODE
@@ -49,7 +49,7 @@ spec:
                 - {name: scripts, mountPath: /scripts, readOnly: true}
           containers:
             - name: push
-              image: alpine/git:v2.56.1@sha256:e4b3f90659bd0bb4f68a3ebbefe976ec5d7b65e9299ec7f11448ecb876b719ec
+              image: alpine/git:v2.56.1@sha256:af4922c521d27bb75cb34e3c88c763134fec1d454a8e1f857a17558f5ea52fb1
               command: ["sh", "/scripts/push.sh"]
               env:
                 - name: SSH_KEY_SOURCE
