@@ -11,7 +11,7 @@ spec:
       maintenance: false
       image:
         repository: adfreiburg/qlever
-        tag: "latest@sha256:826807a37cb369d491ad3bfcb9f6b17ee208352e620e8c146259b8142d791db7"
+        tag: "latest@sha256:6482604498b7b084e7a831745ebbe5b688850ef236f8eb608708d7920018f8ce"
       resources:
         requests:
           memory: "8Gi"
