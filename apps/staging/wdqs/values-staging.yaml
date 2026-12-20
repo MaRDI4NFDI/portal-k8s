@@ -10,7 +10,7 @@ spec:
     wdqs:
       image:
         repository: wikibase/wdqs
-        tag: "2.2.0"
+        tag: "2.2.0@sha256:f6416c4f2d253969b63d5ff40cc61db2897197e24f1c472dd2068603423846b6"
       host: staging-wdqs
       opts: "-Dorg.wikidata.query.rdf.tool.rdf.RdfRepository.timeout=3600 -Dcom.bigdata.rdf.sparql.ast.eval.AST2BOpUtility.timeout=60000"
     updater:
@@ -20,5 +20,5 @@ spec:
     frontend:
       image:
         repository: wikibase/wdqs-frontend
-        tag: "2.2.1"
+        tag: "2.2.2@sha256:2a5dbc918b72cf7855e424e1bcc4438a4490bf8d70443da902d973e1560bf64e"
       replicas: 1

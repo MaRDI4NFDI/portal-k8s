@@ -14,7 +14,7 @@ spec:
     spec:
       containers:
       - name: ffmpeg
-        image: docker-registry.wikimedia.org/wikimedia/mediawiki-libs-shellbox:video83@sha256:6da3dcd64541fe474bd07c55ea26897a92caa96f9e6d791b11028a59108b3a41
+        image: docker-registry.wikimedia.org/wikimedia/mediawiki-libs-shellbox:video83@sha256:e6f09a7286f9cd4674fbfa4deb453d136dc69dbf0a8a2ee4a0ad06b7c1c7a516
         ports:
         - containerPort: 8080
         resources:

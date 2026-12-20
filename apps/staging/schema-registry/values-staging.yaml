@@ -11,8 +11,8 @@ spec:
     gitSync:
       image:
         repository: registry.k8s.io/git-sync/git-sync
-        tag: "v4.7.1"
+        tag: "v4.8.1@sha256:6eabb33faf08810811756f364a8e2ec9a3a2622363352e469f7bef78cc2294f5"
     nginx:
       image:
         repository: nginx
-        tag: "1.31.9-alpine"
+        tag: "1.31.11-alpine@sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c730e723398c513093cdc2c8"
