@@ -10,6 +10,6 @@ spec:
   values:
     image:
       repository: docker-registry.wikimedia.org/repos/data-engineering/eventstreams
-      tag: "v0.20.0"
+      tag: "v0.24.0@sha256:3986000c0a3b16f2f25bb618f72e9b22f361f50f795144c7c4ba1e0d9cae419f"
     kafka:
       replicas: 1
