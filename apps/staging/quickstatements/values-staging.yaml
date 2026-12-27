@@ -9,4 +9,4 @@ spec:
   values:
     image:
       repository: wikibase/quickstatements
-      tag: "1.2.1"
+      tag: "1.2.4@sha256:c9de203569d0e1027febe19041812726da074cad853454d3acdf83b0eabbdf2b"

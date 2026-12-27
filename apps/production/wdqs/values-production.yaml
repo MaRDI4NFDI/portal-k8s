@@ -10,7 +10,7 @@ spec:
     wdqs:
       image:
         repository: wikibase/wdqs
-        tag: "2.2.0@sha256:f6416c4f2d253969b63d5ff40cc61db2897197e24f1c472dd2068603423846b6"
+        tag: "2.2.1@sha256:7707f4b98391bb237e7a479f73ad2c1a55b006822a55a87d4479a4a85614fc8a"
       storage: 200Gi
       memory: "-Xmx16g -Xms16g"
       heap_size: "16g"
